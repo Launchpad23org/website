@@ -369,6 +369,29 @@ body.ghana{--navy:#006B3F;--navy-dark:#004d2d;--accent:#FCD116;background:#FBF8F
 .lb-spec .btn[hidden]{display:none}
 .lb-spec[hidden]{display:none}
 .lb-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ===== Impromptu spinner: fits one screen (tablets, small laptops) ===== */
+.imp{height:calc(100dvh - var(--hdr,64px));min-height:420px;display:flex;flex-direction:column;gap:12px;padding-top:12px;padding-bottom:12px}
+.imp-banner{flex:0 0 auto;height:clamp(56px,13vh,130px);border-radius:14px;overflow:hidden;background:linear-gradient(180deg,#b8735c,#a9654e);display:flex;justify-content:center}
+.imp-banner img{height:100%;width:auto;max-width:none;display:block;-webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+.imp-main{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:1fr minmax(230px,30%);gap:12px}
+.imp-card{background:#fff;border-radius:16px;box-shadow:0 4px 16px rgba(0,0,0,.10);padding:clamp(12px,2.2vh,24px);display:flex;flex-direction:column;min-height:0}
+.imp-topic{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;font-weight:800;color:#111;line-height:1.2;padding:0 6px}
+.imp-topic.wait{color:#8a8a8a;font-weight:600}
+.imp-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;flex:0 0 auto;margin-top:clamp(8px,1.6vh,16px)}
+.imp-row .btn{font-size:clamp(1rem,2.2vh,1.25rem);padding:.6em 1.4em}
+.imp-time{flex:1 1 auto;min-height:0;border-radius:14px;background:#CE1126;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:background-color .4s}
+.imp-time.go{background:#006B3F}
+.imp-time b{font-size:clamp(2.6rem,13vh,7.5rem);line-height:1;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.imp-time span{font-size:clamp(.85rem,2vh,1.1rem);font-weight:700;margin-top:.4em;text-align:center;padding:0 8px}
+.imp-foot{flex:0 0 auto;font-size:.95rem}
+.btn-stop{background:#111;color:#fff}
+.btn:disabled{opacity:.45;cursor:default}
+@media (max-width:760px), (orientation:portrait) and (max-width:1100px){
+  .imp-main{grid-template-columns:1fr;grid-template-rows:1fr auto}
+  .imp-timer .imp-time{flex-direction:row;gap:14px;padding:10px}
+  .imp-time b{font-size:clamp(2.4rem,9vh,5rem)}
+}
 </style>
 </head>
 <body>
@@ -998,9 +1021,9 @@ function rich(t){
     return `<p>${ls.map(fmt).join("<br>")}</p>`; }).join("");
 }
 async function loadTue(){
-  const [s,w]=await Promise.all([freshTab("Tuesday Settings").catch(()=>[]),freshTab("Warm-ups").catch(()=>[])]);
+  const [s,w,im]=await Promise.all([freshTab("Tuesday Settings").catch(()=>[]),freshTab("Warm-ups").catch(()=>[]),freshTab("Impromptu Topics").catch(()=>[])]);
   const set={}; s.forEach(r=>{ const k=r["Setting (don't change)"]; if(k) set[k]=(r["Value"]||"").trim(); });
-  return {set,warmups:w.filter(r=>r["Name"]&&shown(r))};
+  return {set,warmups:w.filter(r=>r["Name"]&&shown(r)),topics:im.filter(r=>r["Topic"]&&shown(r))};
 }
 const WU_FALLBACK="warmup.jpg";
 const STAR=`<svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path fill="#111" d="M12 1.5l3.1 7.1 7.7.7-5.8 5.1 1.7 7.6L12 18.1 5.3 22l1.7-7.6L1.2 9.3l7.7-.7z"/></svg>`;
@@ -1017,11 +1040,12 @@ function tueHome(t,d){
   const warm=`<section class="panel tint t-warm"><h2 class="sec">Warm-up</h2><div class="cs"><article class="cs-card"><div class="wide"><img src="${esc(imgSrc(wimg))}" data-fallback="${esc(imgSrc(WU_FALLBACK))}" alt=""></div><div class="txt rich"><h3>${esc(s["Warm-up title"]||"This week's warm-up")}</h3>${rich(s["Warm-up text"])}</div></article></div></section>`;
   const ace=(s["Reminder title"]||s["Reminder text"])?`<div class="ace rich">${s["Reminder title"]?`<h4>${esc(s["Reminder title"])}</h4>`:""}${rich(s["Reminder text"])}</div>`:"";
   const pimg=s["Practice image"];
-  const practice=`<section class="panel tint t-practice"><h2 class="sec">Practice</h2><div class="cs"><article class="cs-card${pimg?"":" solo"}">${pimg?`<div class="wide"><img src="${esc(imgSrc(pimg))}" alt=""></div>`:""}<div class="txt rich">${s["Practice title"]?`<h3>${esc(s["Practice title"])}</h3>`:""}${ace}${rich(s["Practice text"])}</div></article></div></section>`;
+  const practice=`<section class="panel tint t-practice"><h2 class="sec">Practice</h2><div class="cs"><article class="cs-card${pimg?"":" solo"}">${pimg?`<div class="wide"><img src="${esc(imgSrc(pimg))}" alt=""></div>`:""}<div class="txt rich">${s["Practice title"]?`<h3>${esc(s["Practice title"])}</h3>`:""}${ace}${rich(s["Practice text"])}${s["Practice button text"]&&s["Practice button link"]?`<div class="btn-row" style="margin-top:14px"><a class="btn btn-main" href="${esc(s["Practice button link"])}">${esc(s["Practice button text"])}</a></div>`:""}</div></article></div></section>`;
   const mine=stored(); const mq=mine&&d.quotes.find(q=>q["Number"]===mine);
   const tools=[
     ["img:"+imgSrc(WU_FALLBACK),"Warm-up Spinner","Tongue twisters and voice warm-ups to practice any time.","#/warmups","Spin a warm-up",""],
     ["img:"+imgSrc("quote-spinner-speaker.jpg"),"Quote Spinner","Spin for a quotation to practice. Choose short, medium, or long.","#/spin","Spin",mq?`Your last quote: <a href="#/quote/${esc(mq["Number"])}">number ${esc(mq["Number"])}, ${esc(mq["Title"])}</a>`:""],
+    ["img:"+imgSrc("impromptu.jpg"),"Impromptu Spinner","A surprise topic to talk about, with a timer. Keep talking until it turns green!","#/impromptu","Spin a topic",""],
     ["img:"+imgSrc("practice-quotations.jpg"),"Practice Quotations Master List","Every quotation, numbered, with the story behind it.","#/quotes","See the master list",""],
     ["img:../img/challenges/great-debate.webp","The Great Debate","Debate topics, with a spinner and a timer for arguing both sides.","#/debate","Find a topic",""]];
   const res=`<section class="panel tint t-res"><h2 class="sec">${STAR}Tools and Resources</h2><div class="cs">${tools.map(([art,h,p,href,btn,extra])=>`<article class="cs-card"><div class="wide">${art.startsWith("img:")?`<img src="${esc(art.slice(4))}" alt="">`:TOOL_ART[art]}</div><div class="txt"><h3>${h}</h3><p>${p}</p>${extra?`<p>${extra}</p>`:""}<div class="btn-row" style="margin-top:6px"><a class="btn btn-main" href="${href}">${btn}</a></div></div></article>`).join("")}</div></section>`;
@@ -1296,8 +1320,40 @@ async function lab(){
   lbPoll=setInterval(tick,12000);
 }
 
+
+/* Impromptu spinner: topic + count-up timer (red until 30 seconds, then green). Start/Stop are separate from spinning. */
+function fitText(el,max,min){ let f=max; el.style.fontSize=f+"px"; while(f>min&&(el.scrollHeight>el.clientHeight+1||el.scrollWidth>el.clientWidth+1)){ f-=2; el.style.fontSize=f+"px"; } }
+let impTimer=null;
+async function impromptu(){
+  const t=await loadTue(); const list=t.topics;
+  const hdr=document.querySelector("header.top"); document.documentElement.style.setProperty("--hdr",(hdr?hdr.offsetHeight:64)+"px");
+  view(`<div class="wrap imp"><div class="imp-banner"><img src="${esc(imgSrc("impromptu-band.jpg"))}" alt="Impromptu"></div>
+  <div class="imp-main"><div class="imp-card"><div class="imp-topic wait" id="imp-topic" aria-live="polite">${list.length?"Press Spin for a topic.":"No topics yet."}</div>
+    <div class="imp-row"><button class="btn btn-main" id="imp-spin"${list.length?"":" disabled"}>Spin</button></div></div>
+  <div class="imp-card imp-timer"><div class="imp-time" id="imp-time"><b id="imp-sec">0:00</b><span id="imp-msg">Keep talking until it turns green!</span></div>
+    <div class="imp-row"><button class="btn btn-main" id="imp-start">Start</button><button class="btn btn-stop" id="imp-stop" disabled>Stop</button></div></div></div>
+  <div class="imp-foot"><a href="${esc(backHref())}">Back</a></div></div>`);
+  const topic=document.getElementById("imp-topic"), spinB=document.getElementById("imp-spin"), box=document.getElementById("imp-time"), sec=document.getElementById("imp-sec"), msg=document.getElementById("imp-msg"), startB=document.getElementById("imp-start"), stopB=document.getElementById("imp-stop");
+  const fit=()=>fitText(topic,Math.min(64,Math.max(26,window.innerHeight*0.075)),16);
+  const show=txt=>{ topic.textContent=txt; topic.classList.remove("wait"); fit(); };
+  fit(); window.onresize=fit;
+  const paint=s=>{ sec.textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0"); const g=s>=30; box.classList.toggle("go",g); msg.textContent=g?"Great! Keep going!":"Keep talking until it turns green!"; };
+  const halt=()=>{ if(impTimer){ clearInterval(impTimer); impTimer=null; } startB.disabled=false; stopB.disabled=true; };
+  const reset=()=>{ halt(); paint(0); };
+  startB.onclick=()=>{ halt(); const t0=performance.now(); paint(0); startB.disabled=true; stopB.disabled=false;
+    impTimer=setInterval(()=>{ if(!document.getElementById("imp-sec")){ clearInterval(impTimer); impTimer=null; return; } paint(Math.floor((performance.now()-t0)/1000)); },200); };
+  stopB.onclick=halt;
+  spinB.onclick=async()=>{
+    spinB.disabled=true; reset(); const pick=pickRandom(list); const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+    for(let i=1;i<(reduce?1:18);i++){ if(!document.getElementById("imp-topic")) return; show(pickRandom(list)["Topic"]); await sleep(45+i*i*0.7); }
+    if(!document.getElementById("imp-topic")) return;
+    show(pick["Topic"]); spinB.disabled=false; spinB.textContent="Spin again";
+  };
+}
+
 /* ===== Routes ===== */
 async function route(){
+  if(impTimer){ clearInterval(impTimer); impTimer=null; } window.onresize=null;
   const h=location.hash.replace(/^#\/?/,""); const p=h.split("/");
   stopBoard(); stopAtomic(); stopLab();
   try{
@@ -1309,6 +1365,7 @@ async function route(){
     else if(p[0]==="quotes") await list();
     else if(p[0]==="games") await games();
     else if(p[0]==="warmups") await warmups();
+    else if(p[0]==="impromptu") await impromptu();
     else if(p[0]==="debate") await debate();
     else if(p[0]==="art") await art();
     else if(p[0]==="writing") await writing();
