@@ -385,6 +385,8 @@ body.ghana{--navy:#006B3F;--navy-dark:#004d2d;--accent:#FCD116;background:#FBF8F
 .imp-time b{font-size:clamp(2.6rem,13vh,7.5rem);line-height:1;font-variant-numeric:tabular-nums;letter-spacing:.02em}
 .imp-time span{font-size:clamp(.85rem,2vh,1.1rem);font-weight:700;margin-top:.4em;text-align:center;padding:0 8px}
 .imp-foot{flex:0 0 auto;font-size:.95rem}
+body.imp-on footer{display:none}
+@media (min-height:520px){body.imp-on{overflow:hidden}}
 .btn-stop{background:#111;color:#fff}
 .btn:disabled{opacity:.45;cursor:default}
 @media (max-width:760px), (orientation:portrait) and (max-width:1100px){
@@ -1325,7 +1327,7 @@ async function lab(){
 function fitText(el,max,min){ let f=max; el.style.fontSize=f+"px"; while(f>min&&(el.scrollHeight>el.clientHeight+1||el.scrollWidth>el.clientWidth+1)){ f-=2; el.style.fontSize=f+"px"; } }
 let impTimer=null;
 async function impromptu(){
-  const t=await loadTue(); const list=t.topics;
+  const t=await loadTue(); const list=t.topics; document.body.classList.add("imp-on"); scrollTo(0,0);
   const hdr=document.querySelector("header.top"); document.documentElement.style.setProperty("--hdr",(hdr?hdr.offsetHeight:64)+"px");
   view(`<div class="wrap imp"><div class="imp-banner"><img src="${esc(imgSrc("impromptu-band.jpg"))}" alt="Impromptu"></div>
   <div class="imp-main"><div class="imp-card"><div class="imp-topic wait" id="imp-topic" aria-live="polite">${list.length?"Press Spin for a topic.":"No topics yet."}</div>
@@ -1353,7 +1355,7 @@ async function impromptu(){
 
 /* ===== Routes ===== */
 async function route(){
-  if(impTimer){ clearInterval(impTimer); impTimer=null; } window.onresize=null;
+  if(impTimer){ clearInterval(impTimer); impTimer=null; } window.onresize=null; document.body.classList.remove("imp-on");
   const h=location.hash.replace(/^#\/?/,""); const p=h.split("/");
   stopBoard(); stopAtomic(); stopLab();
   try{
