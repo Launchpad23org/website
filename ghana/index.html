@@ -637,6 +637,7 @@ function debriefPanel(w){
   return `<section class="panel tint t-debrief"><h2 class="sec">Launch Debrief</h2><div class="cs"><article class="cs-card"><div class="wide"><img src="${esc(imgSrc(w.set["Debrief image"]||"debrief.jpg"))}" alt="The L23 Debrief"></div><div class="txt"><h3>How did today go?</h3><p>Click the topic you joined:</p><div class="btn-row" style="margin-top:6px">${topics.map(t=>`<a class="btn btn-main" href="${esc(formLink(exit,{TOPIC:t["Topic"]}))}" target="_blank" rel="noopener">${esc(String(t["Topic"]).split(":")[0].trim())}${t["Host"]?` (${esc(t["Host"])})`:""}</a>`).join("")}</div></div></article></div></section>`;
 }
 async function home(){
+  const tueP=MODE==="speaking"?loadTue():null; /* start the Tuesday tabs at the same time as the rest */
   const d=await load();
   const [w,tools]=MODE==="connect"?await Promise.all([loadWed().catch(()=>null),loadTools().catch(()=>[])]):[null,[]];
   const mine=d.schedule.filter(s=>(s["Session type (don't change)"]==="connect")===(MODE==="connect"));
@@ -649,7 +650,7 @@ async function home(){
     html+=mine.map(s=>sessionPanel(d,s,`<h2 class="sec">Connect</h2>`," tint t-connect")).join("");
     html+=toolsPanel(tools);
   } else {
-    html=tueHome(await loadTue(),d);
+    html=tueHome(await tueP,d);
   }
   view(`<div class="wrap page">${html}</div>`);
   fitTitle();
