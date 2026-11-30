@@ -234,6 +234,38 @@ h1,h2,h3,.topic,.qlist .n,.card-head h2,.panel > h2,.club h3{font-size:var(--tit
 .passage,.small,.note,.by,.date,.langlabel,.readlabel,.defs li,.about,.about .note,.games .tab,.reel .lab,.reel .val,.prompt,.orig,.side,footer,details .inside,.btn,.sched,.notes,.qlist .who,.qlist .t,.games li{font-size:1rem!important}
 @media (max-width:700px){:root{--title:1.3rem;--text:17px}}
 
+/* Art Attack */
+.mm-mode{margin:16px auto 0;max-width:520px}
+.mm-mode .btn{margin:4px}
+.mm-mode.need{outline:3px solid #e0a100;border-radius:10px;padding:6px}
+.mm-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.mm-card{display:flex;flex-direction:column;gap:6px;padding:8px;border:2px solid var(--line);border-radius:12px;background:#fff;font:inherit;text-align:left;cursor:pointer;color:var(--ink)}
+.mm-card.pick{border-color:var(--navy);box-shadow:0 0 0 3px var(--sky)}
+.mm-card.done{border-color:#2e9d5b;background:#f1faf4;cursor:default}
+.mm-card:disabled{cursor:default}
+.mm-pic{position:relative;aspect-ratio:4/3;border-radius:8px;overflow:hidden;background:#eee}
+.mm-pic img{width:100%;height:100%;object-fit:cover}
+.mm-num{position:absolute;top:4px;left:4px;background:rgba(0,0,0,.65);color:#fff;border-radius:6px;padding:0 7px;font-weight:700;font-size:.85rem!important}
+.mm-noimg{display:flex;align-items:center;justify-content:center;height:100%;color:var(--muted);font-size:.85rem;text-align:center;padding:8px}
+.mm-slot{font-size:.85rem!important;line-height:1.25;padding:4px 6px;border-radius:6px;background:#f4f5f7;color:var(--muted);min-height:1.6em}
+.mm-slot.ok{background:#dff3e6;color:#1d6b3d;font-weight:700}
+.mm-slot.bad{background:#fde3e3;color:#b3261e;font-weight:700}
+.mm-bank{margin-top:18px}
+.mm-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.mm-chip{font:inherit;font-size:.9rem!important;padding:7px 11px;border:1.5px solid var(--line);border-radius:999px;background:#fff;cursor:pointer;color:var(--ink)}
+.mm-chip.art{background:#fbf7ee}
+.mm-chip.sel{border-color:var(--navy);background:var(--sky);font-weight:700}
+.mm-lock{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}
+.mm-bh{font-size:1rem!important;margin:12px 0 4px}
+.mm-reveal{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.mm-rv{border:2px solid var(--line);border-radius:12px;padding:10px;background:#fff}
+.mm-rv h3{margin:8px 0 2px}
+.mm-rvpic{aspect-ratio:4/3;border-radius:8px;overflow:hidden;background:#eee}
+.mm-rvpic img{width:100%;height:100%;object-fit:contain;background:#222}
+.mm-en{color:var(--slate);font-style:italic;margin:0 0 6px}
+.mm-then{background:var(--warm);border-radius:8px;padding:6px 8px}
+.mm-pct{font-size:.95rem!important;color:var(--navy)}
+
 /* Atomic Geography */
 .ag-wide{max-width:1240px}
 .ag-pic{border-radius:12px;overflow:hidden;aspect-ratio:16/9;background:#000}
@@ -637,7 +669,10 @@ function convenePanel(w){
   const agOn=/^y/i.test(w.set["Show Atomic Geography"]||"");
   const agm=parseInt(w.set["Atomic Geography minutes"])||10; const agMins=["Zero","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten"][agm]||String(agm);
   const atom=agOn?`<article class="cv-card"><div class="sq">${sqPic(w.set["Atomic Geography image"]||"atomic-geography.jpg","10x10")}</div><div><h3>Atomic Geography</h3><p>118 elements. One world. ${agMins} minute${agMins==="One"?"":"s"}.</p><div class="btn-row"><a class="btn btn-main" href="#/atomic">Play</a></div></div></article>`:"";
-  return `<section class="panel tint t-convene"><h2 class="sec">Convene</h2><div class="cv">${ann}${great}${mission}${tenx}${atom}</div></section>`;
+  const aaOn=/^y/i.test(w.set["Show Art Attack"]||"");
+  const aam=parseInt(w.set["Art Attack minutes"])||5; const aaMins=["Zero","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten"][aam]||String(aam);
+  const artat=aaOn?`<article class="cv-card"><div class="sq">${sqPic(w.set["Art Attack image"]||"art-attack.jpg","10x10")}</div><div><h3>Art Attack</h3><p>20 masterpieces. 40 matches. ${aaMins} minute${aaMins==="One"?"":"s"}.</p><div class="btn-row"><a class="btn btn-main" href="#/artattack">Play</a></div></div></article>`:"";
+  return `<section class="panel tint t-convene"><h2 class="sec">Convene</h2><div class="cv">${ann}${great}${mission}${tenx}${atom}${artat}</div></section>`;
 }
 function considerPanel(w){
   if(!w.topics.length) return "";
@@ -884,6 +919,197 @@ async function atomic(){
   };
   await draw();
   agPoll=setInterval(()=>{ if(!document.getElementById("ag-root")){ stopAtomic(); return; } draw(); if(agState) agFetchBoard(); },8000);
+}
+
+/* ===== Art Attack =====
+   20 public-domain paintings. Each one needs its title and its artist.
+   Scoring: +1 right, -1 wrong (fix it and try again), -1 for every blank left at the end, -1 per full minute (max 5).
+   Two scoreboards: Internet and Unplugged (each student chooses before the round). */
+const MM_WIKI=f=>"https://commons.wikimedia.org/wiki/Special:FilePath/"+encodeURIComponent(f)+"?width=700";
+const MM=[
+ {t:"La Gioconda",en:"Mona Lisa",lang:"Italian",a:"Leonardo da Vinci",d:"c. 1503–1519",m:"Louvre, Paris",w:"1519, the year Leonardo died: Ferdinand Magellan's ships set sail on the first voyage around the world.",img:[MM_WIKI("Mona_Lisa,_by_Leonardo_da_Vinci,_from_C2RMF_retouched.jpg")]},
+ {t:"De sterrennacht",en:"The Starry Night",lang:"Dutch",a:"Vincent van Gogh",d:"1889",m:"Museum of Modern Art, New York",w:"1889: the Eiffel Tower opened in Paris for the World's Fair.",img:[MM_WIKI("Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg")]},
+ {t:"Zonnebloemen",en:"Sunflowers",lang:"Dutch",a:"Vincent van Gogh",d:"1888 (he painted several versions)",m:"National Gallery, London",w:"1888: George Eastman sold the first Kodak camera, making photography something anyone could do.",img:[MM_WIKI("Vincent_Willem_van_Gogh_127.jpg"),MM_WIKI("Vincent_van_Gogh_-_Sunflowers_-_VGM_F458.jpg")]},
+ {t:"Meisje met de parel",en:"Girl with a Pearl Earring",lang:"Dutch",a:"Johannes Vermeer",d:"c. 1665",m:"Mauritshuis, The Hague",w:"1665–66: plague closed Cambridge University, so Isaac Newton went home and worked on light, motion and gravity.",img:[MM_WIKI("1665_Girl_with_a_Pearl_Earring.jpg"),MM_WIKI("Meisje_met_de_parel.jpg")]},
+ {t:"Het melkmeisje",en:"The Milkmaid",lang:"Dutch",a:"Johannes Vermeer",d:"c. 1660",m:"Rijksmuseum, Amsterdam",w:"1660: the Royal Society, one of the world's oldest science academies, was founded in London.",img:[MM_WIKI("Johannes_Vermeer_-_Het_melkmeisje_-_Google_Art_Project.jpg")]},
+ {t:"De Nachtwacht",en:"The Night Watch",lang:"Dutch",a:"Rembrandt van Rijn",d:"1642",m:"Rijksmuseum, Amsterdam",w:"1642: Dutch explorer Abel Tasman became the first European known to reach Tasmania and New Zealand.",img:[MM_WIKI("The_Night_Watch_-_HD.jpg"),"https://iiif.micr.io/PJEZO/full/1000,/0/default.jpg"]},
+ {t:"神奈川沖浪裏 (Kanagawa oki nami ura)",en:"Under the Wave off Kanagawa (The Great Wave)",lang:"Japanese",a:"Katsushika Hokusai",d:"c. 1830–32",m:"many museums own prints; this one is at the Metropolitan Museum of Art, New York",w:"December 1831: Charles Darwin set sail on HMS Beagle.",img:["https://collectionapi.metmuseum.org/api/collection/v1/iiif/45434/134438/main-image",MM_WIKI("Tsunami_by_hokusai_19th_century.jpg"),MM_WIKI("The_Great_Wave_off_Kanagawa.jpg")]},
+ {t:"Las Meninas",en:"The Ladies-in-Waiting",lang:"Spanish",a:"Diego Velázquez",d:"1656",m:"Museo del Prado, Madrid",w:"1656: Christiaan Huygens invented the pendulum clock.",img:[MM_WIKI("Las_Meninas,_by_Diego_Velázquez,_from_Prado_in_Google_Earth.jpg"),MM_WIKI("Las_Meninas_01.jpg")]},
+ {t:"Un dimanche après-midi à l'Île de la Grande Jatte",en:"A Sunday Afternoon on the Island of La Grande Jatte",lang:"French",a:"Georges Seurat",d:"1884–86",m:"Art Institute of Chicago",w:"1886: the Statue of Liberty, a gift from France, was dedicated in New York.",img:[MM_WIKI("A_Sunday_on_La_Grande_Jatte,_Georges_Seurat,_1884.jpg"),MM_WIKI("Georges_Seurat_-_A_Sunday_on_La_Grande_Jatte_--_1884_-_Google_Art_Project.jpg")]},
+ {t:"Impression, soleil levant",en:"Impression, Sunrise",lang:"French",a:"Claude Monet",d:"1872",m:"Musée Marmottan Monet, Paris",w:"1872: Yellowstone became the world's first national park. (The word \"Impressionism\" came from this painting's title.)",img:[MM_WIKI("Monet_-_Impression,_Sunrise.jpg"),MM_WIKI("Claude_Monet,_Impression,_soleil_levant.jpg")]},
+ {t:"The Arnolfini Portrait",en:"",lang:"English",a:"Jan van Eyck",d:"1434",m:"National Gallery, London",w:"1434: Cosimo de' Medici returned to Florence and became the city's unofficial ruler.",img:[MM_WIKI("Van_Eyck_-_Arnolfini_Portrait.jpg")]},
+ {t:"Skrik",en:"The Scream",lang:"Norwegian",a:"Edvard Munch",d:"1893",m:"National Museum, Oslo",w:"1893: New Zealand became the first self-governing country where women could vote in national elections.",img:[MM_WIKI("Edvard_Munch,_1893,_The_Scream,_oil,_tempera_and_pastel_on_cardboard,_91_x_73_cm,_National_Gallery_of_Norway.jpg"),MM_WIKI("The_Scream.jpg")]},
+ {t:"Arrangement in Grey and Black No. 1",en:"Better known as Whistler's Mother",lang:"English",a:"James McNeill Whistler",d:"1871",m:"Musée d'Orsay, Paris",w:"1871: Germany was unified into a single empire.",img:[MM_WIKI("Whistlers_Mother_high_res.jpg")]},
+ {t:"The Fighting Temeraire tugged to her last berth to be broken up, 1838",en:"Usually shortened to The Fighting Temeraire",lang:"English",a:"J. M. W. Turner",d:"1839",m:"National Gallery, London",w:"1839: Louis Daguerre's photography process was announced to the world.",img:[MM_WIKI("The_Fighting_Temeraire,_JMW_Turner,_National_Gallery.jpg")]},
+ {t:"Landscape: Noon",en:"The title Constable exhibited it under; better known as The Hay Wain",lang:"English",a:"John Constable",d:"1821",m:"National Gallery, London",w:"1821: Mexico won its independence from Spain.",img:[MM_WIKI("John_Constable_-_The_Hay_Wain_(1821).jpg"),MM_WIKI("Hay_Wain,_John_Constable.jpg")]},
+ {t:"Der Wanderer über dem Nebelmeer",en:"Wanderer above the Sea of Fog",lang:"German",a:"Caspar David Friedrich",d:"c. 1817",m:"Hamburger Kunsthalle, Hamburg",w:"January 1818: Mary Shelley's Frankenstein was published.",img:[MM_WIKI("Caspar_David_Friedrich_-_Wanderer_above_the_sea_of_fog.jpg"),MM_WIKI("Caspar_David_Friedrich_-_Der_Wanderer_über_dem_Nebelmeer.jpg")]},
+ {t:"Jagers in de sneeuw",en:"The Hunters in the Snow",lang:"Dutch",a:"Pieter Bruegel the Elder",d:"1565",m:"Kunsthistorisches Museum, Vienna",w:"1565: Spanish settlers founded St. Augustine, Florida, the oldest continuously inhabited European-founded city in what is now the United States.",img:[MM_WIKI("Pieter_Bruegel_the_Elder_-_Hunters_in_the_Snow_(Winter)_-_Google_Art_Project.jpg")]},
+ {t:"Des glaneuses",en:"The Gleaners",lang:"French",a:"Jean-François Millet",d:"1857",m:"Musée d'Orsay, Paris",w:"1857: the first passenger safety elevator was installed, in a New York store.",img:[MM_WIKI("Jean-François_Millet_-_Gleaners_-_Google_Art_Project_2.jpg"),MM_WIKI("Millet_Gleaners.jpg")]},
+ {t:"Surpris !",en:"Surprised! (also called Tiger in a Tropical Storm)",lang:"French",a:"Henri Rousseau",d:"1891",m:"National Gallery, London",w:"1891: James Naismith invented basketball in Springfield, Massachusetts.",img:["https://en.wikipedia.org/wiki/Special:FilePath/Surprised-Rousseau.jpg?width=700",MM_WIKI("Henri_Rousseau_-_Surprised!_-_Google_Art_Project.jpg")]},
+ {t:"清明上河圖 (Qīngmíng Shànghé Tú)",en:"Along the River During the Qingming Festival (a scroll more than 5 metres long; this is one section)",lang:"Chinese",a:"Zhang Zeduan",d:"early 1100s",m:"Palace Museum, Beijing",w:"1127: Kaifeng, the Song capital that many believe the scroll shows, fell to Jurchen invaders.",img:[MM_WIKI("Along_the_River_During_the_Qingming_Festival_(detail_of_original).jpg"),MM_WIKI("Alongtheriver_QingMing.jpg")]}
+];
+const MM_N=MM.length;
+const mmSortKey=s=>s.normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/^(the|la|las|le|les|de|het|der|des|un|une) /i,"").toLowerCase();
+const MM_TITLES=MM.map((p,i)=>i).sort((x,y)=>mmSortKey(MM[x].t).localeCompare(mmSortKey(MM[y].t)));
+const MM_ARTISTS=[...new Set(MM.map(p=>p.a))].sort((x,y)=>x.split(" ").pop().localeCompare(y.split(" ").pop()));
+let mmTimer=null, mmPoll=null, mmPostT=null, mmState=null;
+function stopMatch(){ clearInterval(mmTimer); clearInterval(mmPoll); clearTimeout(mmPostT); mmTimer=mmPoll=mmPostT=null; mmState=null; }
+function mmSettings(set){ const raw=set["Art Attack round start"]||""; const start=parseET(raw); const mins=parseFloat(set["Art Attack minutes"])||5;
+  return {round:raw.trim(),start,end:start?start+mins*60000:null,mins,form:set["Art Attack score form"]||set["Atomic Geography score form"]||"",tab:set["Art Attack scores tab"]||"Atomic Geography Scores",img:set["Art Attack image"]||"art-attack.jpg"}; }
+function mmLoad(round){ try{ return JSON.parse(localStorage.getItem("lp23-match|"+round))||null; }catch(e){ return null; } }
+function mmSave(){ const s=mmState; if(!s) return; try{ localStorage.setItem("lp23-match|"+s.round,JSON.stringify({id:s.id,mode:s.mode,ok:s.ok,first:s.first,wrong:s.wrong,locked:s.locked})); }catch(e){} }
+function mmName(v){ try{ if(v!==undefined) localStorage.setItem("lp23-atomic-name",v); return localStorage.getItem("lp23-atomic-name")||""; }catch(e){ return v||""; } }
+/* ok[i] = [titleRight, artistRight]; first[i] = ["1"|"0"|"", "1"|"0"|""] = result of the first try */
+function mmMinutes(s,at){ return Math.min(Math.floor(Math.max(0,(at||Date.now())-s.start)/60000),Math.round(s.mins)); }
+function mmParts(s){ const at=s.locked||(s.over?s.end:Date.now()); const right=s.ok.reduce((n,p)=>n+(p[0]?1:0)+(p[1]?1:0),0);
+  return {right,wrong:s.wrong,blank:MM_N*2-right,mins:mmMinutes(s,at),score:right-s.wrong-(MM_N*2-right)-mmMinutes(s,at)}; }
+function mmRoundTag(s){ return "MM "+s.round+"|"+(s.mode==="net"?"I":"U")+"|"+s.first.map(f=>(f[0]||"-")+(f[1]||"-")).join(""); }
+function mmPost(now){
+  clearTimeout(mmPostT); const s=mmState; if(!s||!s.form||!s.name||!s.mode) return;
+  const go=()=>{ const sc=mmParts(s).score, tag=mmRoundTag(s), key=sc+"|"+tag; if(key===s.sent&&!now) return; s.sent=key;
+    const u=formLink(s.form,{PLAYER:s.id,NAME:s.name,SCORE:String(sc),ROUND:tag}).replace("/viewform?usp=pp_url&","/formResponse?")+"&submit=Submit";
+    fetch(u,{mode:"no-cors"}).catch(()=>{ s.sent=null; }); };
+  if(now) go(); else mmPostT=setTimeout(go,1500);
+}
+async function mmFetchBoard(){
+  const s=mmState; if(!s) return;
+  let rows; try{ rows=await freshTab(s.tab); }catch(e){ return; }
+  if(mmState!==s) return;
+  const pre="MM "+s.round+"|", best=new Map();
+  rows.forEach(r=>{ const tag=String(r["Round"]||"").trim(); if(!tag.startsWith(pre)) return; const id=r["Player"]; if(!id) return;
+    const [,mode,first]=tag.slice(3).split("|"); best.set(id,{id,name:String(r["Name"]||"?").trim().slice(0,24),score:parseInt(r["Score"])||0,mode:mode==="I"?"net":"off",first:first||""}); });
+  if(s.name&&s.mode) best.set(s.id,{id:s.id,name:s.name,score:mmParts(s).score,mode:s.mode,first:mmRoundTag(s).split("|")[2]});
+  s.board=[...best.values()];
+  mmDrawBoard();
+}
+function mmBoardList(rows){
+  if(!rows.length) return `<p class="small">No one yet.</p>`;
+  rows=rows.slice().sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name));
+  let rank=0,prev=null; return `<ol class="ag-board">${rows.map((r,i)=>{ if(r.score!==prev){rank=i+1;prev=r.score;} return `<li class="${r.id===mmState.id?"me":""}"><span class="rk">${rank}</span><span class="nm">${esc(r.name)}</span><b>${r.score}</b></li>`; }).join("")}</ol>`;
+}
+function mmSyncMe(){ const s=mmState; if(!s||!s.board||!s.name||!s.mode) return; const me={id:s.id,name:s.name,score:mmParts(s).score,mode:s.mode,first:mmRoundTag(s).split("|")[2]};
+  const i=s.board.findIndex(r=>r.id===s.id); if(i<0) s.board.push(me); else s.board[i]=me; mmDrawBoard(); }
+function mmDrawBoard(){
+  const s=mmState, el=document.getElementById("mm-board"); if(!s||!el) return;
+  if(!s.board){ el.innerHTML=`<p class="small">Loading…</p>`; return; }
+  el.innerHTML=`<h3 class="mm-bh">🌐 Internet</h3>${mmBoardList(s.board.filter(r=>r.mode==="net"))}<h3 class="mm-bh">🔌 Unplugged</h3>${mmBoardList(s.board.filter(r=>r.mode==="off"))}`;
+}
+function mmImg(p,cls){ return `<img class="${cls||""}" src="${esc(p.img[0])}" data-alt="${esc(p.img.slice(1).join("\n"))}" alt="A painting" loading="lazy" onerror="mmImgErr(this)">`; }
+function mmImgErr(el){ const alts=(el.dataset.alt||"").split("\n").filter(Boolean); if(alts.length){ el.dataset.alt=alts.slice(1).join("\n"); el.src=alts[0]; } else { el.onerror=null; el.replaceWith(Object.assign(document.createElement("div"),{className:"mm-noimg",textContent:"Picture didn't load"})); } }
+const MM_RULES=`<details class="ag-rules" open><summary>The rules</summary><div class="inside"><ul class="x-rules">
+<li>Match every painting with its <b>title</b> and its <b>artist</b>. Tap a painting, then tap a title and an artist. (You can also tap the title or artist first, then the painting.)</li>
+<li>Titles are in the language the artist spoke, and some are long official titles or less-famous ones. No translations. Look for clues!</li>
+<li>Some artists painted more than one of these, so you can use an artist more than once.</li>
+<li><b>+1</b> for every right match. <b>−1</b> for every wrong try, but you can try again.</li>
+<li><b>−1</b> for every title or artist still blank when you lock in or time runs out.</li>
+<li><b>−1</b> for every full minute that passes (one point at 1:00, two at 2:00…).</li>
+<li>Finished? Press <b>Lock in</b> to stop the clock for yourself.</li></ul></div></details>`;
+function mmPctHTML(i){
+  const s=mmState; const rows=(s.board||[]).filter(r=>r.first&&r.first.length===MM_N*2);
+  if(!rows.length) return "";
+  const pct=k=>{ const tried=rows.filter(r=>r.first[i*2+k]!=="-"); return tried.length?Math.round(100*tried.filter(r=>r.first[i*2+k]==="1").length/tried.length)+"%":"—"; };
+  return `<p class="mm-pct">Right on the first try: title <b>${pct(0)}</b> · artist <b>${pct(1)}</b></p>`;
+}
+function mmReveal(){
+  const s=mmState;
+  return `<div class="mm-reveal">${MM.map((p,i)=>{ const mine=s.ok[i]; return `<article class="mm-rv"><div class="mm-rvpic">${mmImg(p)}</div><div>
+    <h3>${esc(p.t)}</h3>${p.en?`<p class="mm-en">${esc(p.en)}${p.lang!=="English"?` <span class="small">(${esc(p.lang)})</span>`:""}</p>`:""}
+    <p><b>${esc(p.a)}</b>, ${esc(p.d)}<br><span class="small">${esc(p.m)}</span></p>
+    <p class="mm-then">🕰️ Meanwhile… ${esc(p.w)}</p>${mmPctHTML(i)}
+    ${s.name?`<p class="small">You: title ${mine[0]?"✓":"✗"} · artist ${mine[1]?"✓":"✗"}</p>`:""}</div></article>`; }).join("")}</div>`;
+}
+function mmPlace(i,kind,val){
+  const s=mmState; if(!s||s.over||s.locked) return;
+  const k=kind==="t"?0:1; if(s.ok[i][k]) return;
+  const right=kind==="t"?val===i:MM[i].a===MM_ARTISTS[val];
+  if(!s.first[i][k]) s.first[i][k]=right?"1":"0";
+  if(right) s.ok[i][k]=true; else s.wrong++;
+  s.flash={i,k,right}; s.sel=null;
+  if(s.ok[i][0]&&s.ok[i][1]) s.pick=null; else if(right) s.pick=i;
+  mmSave(); mmPost(false); mmDrawGame(); mmSyncMe();
+}
+function mmDrawGame(){
+  const s=mmState, root=document.getElementById("mm-game"); if(!s||!root) return;
+  const frozen=s.over||!!s.locked;
+  const usedT=new Set(MM.map((p,i)=>s.ok[i][0]?i:-1));
+  const cards=MM.map((p,i)=>{ const f=s.flash&&s.flash.i===i?s.flash:null; const done=s.ok[i][0]&&s.ok[i][1];
+    const slot=k=>{ const ok=s.ok[i][k]; const bad=f&&f.k===k&&!f.right; const txt=ok?(k===0?p.t:p.a):(bad?"✗ Not that one":(k===0?"Title?":"Artist?"));
+      return `<div class="mm-slot ${ok?"ok":""} ${bad?"bad":""}">${esc(txt)}</div>`; };
+    return `<button class="mm-card ${s.pick===i?"pick":""} ${done?"done":""}" data-p="${i}" ${frozen||done?"disabled":""}><div class="mm-pic">${mmImg(p)}<span class="mm-num">${i+1}</span></div>${slot(0)}${slot(1)}</button>`; }).join("");
+  const tchips=MM_TITLES.filter(i=>!usedT.has(i)).map(i=>`<button class="mm-chip ${s.sel&&s.sel.kind==="t"&&s.sel.v===i?"sel":""}" data-t="${i}" ${frozen?"disabled":""}>${esc(MM[i].t)}</button>`).join("")||`<p class="small">All titles placed!</p>`;
+  const achips=MM_ARTISTS.map((a,j)=>`<button class="mm-chip art ${s.sel&&s.sel.kind==="a"&&s.sel.v===j?"sel":""}" data-a="${j}" ${frozen?"disabled":""}>${esc(a)}</button>`).join("");
+  const sc=mmParts(s);
+  document.getElementById("mm-score").textContent=sc.score;
+  document.getElementById("mm-break").innerHTML=`${sc.right} right · −${sc.wrong} wrong · −${sc.blank} blank · −${sc.mins} min`;
+  root.innerHTML=`<div class="mm-cards">${cards}</div>
+    ${frozen?"":`<div class="mm-bank"><h2 class="sec">Titles</h2><div class="mm-chips">${tchips}</div><h2 class="sec">Artists</h2><div class="mm-chips">${achips}</div>
+    <div class="mm-lock">${s.confirm?`<span>Lock in now? You can't change anything after.</span> <button class="btn btn-main" id="mm-yes">Yes, lock in</button> <button class="btn" id="mm-no">Keep playing</button>`:`<button class="btn btn-main" id="mm-lockbtn">Lock in</button>`}</div></div>`}`;
+  s.flash=null;
+  root.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{ const i=+b.dataset.p; if(s.sel){ const v=s.sel; mmPlace(i,v.kind,v.v); } else { s.pick=s.pick===i?null:i; mmDrawGame(); } });
+  root.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{ const v=+b.dataset.t; if(s.pick!==null&&s.pick!==undefined&&!s.ok[s.pick][0]) mmPlace(s.pick,"t",v); else { s.sel=s.sel&&s.sel.kind==="t"&&s.sel.v===v?null:{kind:"t",v}; mmDrawGame(); } });
+  root.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{ const v=+b.dataset.a; if(s.pick!==null&&s.pick!==undefined&&!s.ok[s.pick][1]) mmPlace(s.pick,"a",v); else { s.sel=s.sel&&s.sel.kind==="a"&&s.sel.v===v?null:{kind:"a",v}; mmDrawGame(); } });
+  const lb=document.getElementById("mm-lockbtn"); if(lb) lb.onclick=()=>{ s.confirm=true; mmDrawGame(); };
+  const no=document.getElementById("mm-no"); if(no) no.onclick=()=>{ s.confirm=false; mmDrawGame(); };
+  const yes=document.getElementById("mm-yes"); if(yes) yes.onclick=()=>{ s.confirm=false; s.locked=Date.now(); s.pick=null; s.sel=null; mmSave(); mmPost(true); s.lastKey=""; mmRender(); };
+}
+let mmRender=()=>{};
+async function match(sub){
+  stopMatch();
+  if(sub==="preview"){ mmState={ok:MM.map(()=>[true,true]),board:[],name:""};
+    view(`<div class="wrap page ag-wide"><section class="panel"><h1>Art Attack: teacher preview</h1><p>All 20 paintings with their answers, in the order students see them. Check that every picture loads.</p>${mmReveal()}</section><a href="#/">Back to this week</a></div>`); mmState=null; return; }
+  view(`<div class="wrap page"><section class="panel"><h1>Art Attack</h1><p>Loading…</p></section></div>`);
+  let lastKey="";
+  const draw=async()=>{
+    let set; try{ const rows=await freshTab("Wednesday Settings"); set={}; rows.forEach(r=>{ const k=r["Setting (don't change)"]; if(k) set[k]=(r["Value"]||"").trim(); }); }catch(e){ return; }
+    if(!document.getElementById("mm-root")&&lastKey) return;
+    const g=mmSettings(set); const now=Date.now(); const phase=!g.start?"wait":now<g.end?"run":"over";
+    const saved=g.round?(mmLoad(g.round)||{}):{};
+    const key=g.round+"|"+g.mins+"|"+phase+"|"+g.form+"|"+(mmState&&mmState.locked?"L":"")+"|"+(mmState&&mmState.mode||"")+"|"+(mmState&&mmState.name?"n":"");
+    if(key===lastKey&&!(mmState&&mmState.lastKey==="")) return; lastKey=key; if(mmState) mmState.lastKey=key;
+    const pic=`<div class="ag-pic"><img src="${esc(imgSrc(g.img))}" alt="Art Attack" onerror="this.style.display='none'"></div>`;
+    if(!mmState||mmState.round!==g.round){
+      mmState={round:g.round,start:g.start,end:g.end,mins:g.mins,form:g.form,tab:g.tab,id:saved.id||("p"+Date.now().toString(36)+Math.random().toString(36).slice(2,8)),
+        mode:saved.mode||"",ok:saved.ok&&saved.ok.length===MM_N?saved.ok:MM.map(()=>[false,false]),first:saved.first&&saved.first.length===MM_N?saved.first:MM.map(()=>["",""]),
+        wrong:saved.wrong||0,locked:saved.locked||0,name:mmName(),board:null,sent:null,pick:null,sel:null};
+    }
+    const s=mmState; s.start=g.start; s.end=g.end; s.mins=g.mins; s.form=g.form; s.tab=g.tab; s.over=phase==="over";
+    const modeBtns=`<div class="mm-mode"><p><b>Will you use the internet during the game?</b> Be honest: there's a separate scoreboard for each.</p>
+      <button class="btn ${s.mode==="net"?"btn-main":""}" data-mode="net">🌐 Yes, Internet</button> <button class="btn ${s.mode==="off"?"btn-main":""}" data-mode="off">🔌 No, Unplugged</button></div>`;
+    const bindSetup=live=>{ const n=document.getElementById("mm-name"); if(n) n.oninput=()=>{ mmName(n.value.trim()); if(live) s.name=n.value.trim(); };
+      document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{ s.mode=b.dataset.mode; mmSave(); document.querySelectorAll("[data-mode]").forEach(x=>x.classList.toggle("btn-main",x===b)); }); };
+    if(phase==="wait"){
+      app.innerHTML=`<div class="wrap page" id="mm-root"><section class="panel">${pic}<div class="ag-wait"><p class="x-status">Waiting for the round to start…</p>
+      <label class="ag-name">Your name for the scoreboard <input id="mm-name" maxlength="24" autocomplete="off" value="${esc(mmName())}" placeholder="First name or nickname"></label>${modeBtns}</div></section><a href="#/">Back to this week</a></div>`;
+      bindSetup(true); return;
+    }
+    if(!s.over&&(!s.name||!s.mode)){
+      app.innerHTML=`<div class="wrap page" id="mm-root"><section class="panel"><h1>Art Attack</h1><p class="x-status">The round has started! Tell us two things first.</p>
+      <label class="ag-name">Your name <input id="mm-name" maxlength="24" autocomplete="off" value="${esc(s.name)}" placeholder="First name or nickname"></label>${modeBtns}
+      <div class="btn-row" style="justify-content:center;margin-top:12px"><button class="btn btn-main" id="mm-go">Start</button></div></section></div>`;
+      bindSetup(false); document.getElementById("mm-go").onclick=()=>{ const n=document.getElementById("mm-name"), v=n.value.trim(); if(!v){ n.focus(); return; } if(!s.mode){ document.querySelector(".mm-mode").classList.add("need"); return; } s.name=v; mmName(v); lastKey=""; draw(); };
+      return;
+    }
+    const finished=s.over||s.locked;
+    app.innerHTML=`<div class="wrap page ag-wide" id="mm-root"><section class="panel">
+      <div class="x-head"><div><h1 style="margin:0">Art Attack</h1><p class="x-status" style="margin:4px 0 0">${s.over?"Time's up!":s.locked?"Locked in! Wait for the reveal.":"Time left"}${s.mode?` · ${s.mode==="net"?"🌐 Internet":"🔌 Unplugged"}`:""}</p></div>
+      <div class="ag-me">${s.name?`<div class="ag-tot"><b id="mm-score">0</b> points<div class="small" id="mm-break"></div></div>`:""}<div class="x-clock" id="mm-clock">${s.over?"0:00":mmss(g.end-now)}</div></div></div>
+      ${finished?"":MM_RULES}
+      <div class="ag-layout"><div>${s.over?`<h2 class="sec">The reveal</h2>${mmReveal()}`:`<div id="mm-game"></div>`}</div><aside class="ag-side"><h2 class="sec" style="margin:0 0 8px">Scoreboards</h2><div id="mm-board"></div></aside></div>
+    </section><a href="#/">Back to this week</a></div>`;
+    if(!s.name){ const sc=document.getElementById("mm-score"); }
+    if(s.over){ if(s.name&&s.mode){ const sc=document.getElementById("mm-score"); if(sc){ sc.textContent=mmParts(s).score; document.getElementById("mm-break").innerHTML=(p=>`${p.right} right · −${p.wrong} wrong · −${p.blank} blank · −${p.mins} min`)(mmParts(s)); } } }
+    else mmDrawGame();
+    mmDrawBoard();
+    if(s.name&&s.mode) mmPost(true);
+    mmFetchBoard().then(()=>{ if(s.over){ const r=document.querySelector(".mm-reveal"); if(r) r.outerHTML=mmReveal(); } });
+    clearInterval(mmTimer);
+    if(!s.over) mmTimer=setInterval(()=>{ const c=document.getElementById("mm-clock"); if(!c){ clearInterval(mmTimer); return; } const left=g.end-Date.now(); c.textContent=mmss(left); c.classList.toggle("low",left<60000);
+      if(!s.locked){ const sc=document.getElementById("mm-score"); if(sc){ const p=mmParts(s); if(String(p.score)!==sc.textContent){ sc.textContent=p.score; document.getElementById("mm-break").innerHTML=`${p.right} right · −${p.wrong} wrong · −${p.blank} blank · −${p.mins} min`; mmPost(false);  mmSyncMe(); } } }
+      if(left<=0){ clearInterval(mmTimer); mmPost(true); lastKey=""; draw(); } },500);
+  };
+  mmRender=()=>{ lastKey=""; draw(); };
+  await draw();
+  mmPoll=setInterval(()=>{ if(!document.getElementById("mm-root")){ stopMatch(); return; } draw(); if(mmState) mmFetchBoard(); },8000);
 }
 
 /* ===== Quotes ===== */
@@ -1379,10 +1605,11 @@ async function impromptu(){
 async function route(){
   if(impTimer){ clearInterval(impTimer); impTimer=null; } window.onresize=null; document.body.classList.remove("imp-on");
   const h=location.hash.replace(/^#\/?/,""); const p=h.split("/");
-  stopBoard(); stopAtomic(); stopLab();
+  stopBoard(); stopAtomic(); stopMatch(); stopLab();
   try{
     if(p[0]==="10x10") await board();
     else if(p[0]==="atomic") await atomic();
+    else if(p[0]==="artattack") await match(p[1]);
     else if(p[0]==="lab") await lab();
     else if(p[0]==="quote") await quote(p[1],p[2]);
     else if(p[0]==="spin") await spin();
