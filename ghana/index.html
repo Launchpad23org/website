@@ -159,6 +159,7 @@ details .inside a{word-break:break-all}
 .cv-card h3{margin:2px 0 8px}.cv-card p{margin:0}
 .cv-card .btn-row{margin-top:12px}
 .ann{margin:0;padding-left:20px}.ann li{padding:3px 0}
+.cv-card .sq.photo{aspect-ratio:auto;background:none}.cv-card .sq.photo img{height:auto;max-height:520px;object-fit:contain}
 .great p{margin:0 0 10px}.great p:last-child{margin-bottom:0}
 .great blockquote{margin:4px 0 12px;padding:8px 14px;border-left:4px solid var(--tint,#1C4587);background:#f7f4ee;border-radius:0 8px 8px 0;font-weight:600}
 .great blockquote span{display:block}.great blockquote .by{font-weight:400;font-size:.92em;margin-top:4px}
@@ -626,10 +627,11 @@ function convenePanel(w){
   const ann=`<article class="cv-card"><div class="sq">${sqPic(w.set["Announcements image"]||"announcements.jpg","news")}</div><div><h3>Announcements</h3>${news.length?`<ul class="ann">${news.map(n=>{const t=(n["Subject (shown in bold)"]||"").trim().replace(/[.:]$/,"");return `<li>${t?`<b>${esc(t)}.</b> `:""}${linkify(n["Announcement"])}</li>`;}).join("")}</ul>`:`<p>No announcements this week.</p>`}</div></article>`;
   const greatHTML=t=>String(t).replace(/\r/g,"").split(/\n\s*\n/).map(p=>p.trim()).filter(Boolean).map(p=>{
     const ls=p.split("\n").map(l=>l.trim()).filter(Boolean);
-    const fmt=l=>linkify(l).replace(/\*([^*]+)\*/g,"<em>$1</em>");
-    if(/^["\u201C\u00AB*]/.test(ls[0])) return `<blockquote>${ls.map(l=>`<span${/^[\u2014\u2013-]/.test(l)?' class="by"':""}>${fmt(l)}</span>`).join("")}</blockquote>`;
+    const fmt=l=>linkify(l).replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>").replace(/\*([^*]+)\*/g,"<em>$1</em>");
+    if(/^(["\u201C\u00AB]|\*(?!\*))/.test(ls[0])) return `<blockquote>${ls.map(l=>`<span${/^[\u2014\u2013-]/.test(l)?' class="by"':""}>${fmt(l)}</span>`).join("")}</blockquote>`;
     return `<p>${ls.map(fmt).join("<br>")}</p>`; }).join("");
-  const great=w.great.length?`<article class="cv-card"><div class="sq">${sqPic(w.set["Cadet Greatness image"]||"cadet-greatness.jpg","news")}</div><div class="great"><h3>Cadet Greatness</h3>${w.great.map(g=>greatHTML(g["Text (blank line = new paragraph)"])).join("")}</div></article>`:"";
+  const great=w.great.map(g=>{const pic=(g["Picture"]||"").trim();
+    return `<article class="cv-card"><div class="sq${pic?" photo":""}">${sqPic(pic||w.set["Cadet Greatness image"]||"cadet-greatness.jpg","news")}</div><div class="great"><h3>Cadet Greatness</h3>${greatHTML(g["Text (blank line = new paragraph)"])}</div></article>`;}).join("");
   const mf=w.set["Mission update form"];
   const mission=mf?`<article class="cv-card"><div class="sq">${sqPic(w.set["Mission update image"]||"","mission")}</div><div><h3>Mission Update</h3><p>What did you work on? What's next?</p><div class="btn-row"><a class="btn btn-main" href="${esc(mf)}" target="_blank" rel="noopener">Post my update</a></div></div></article>`:"";
   const agOn=/^y/i.test(w.set["Show Atomic Geography"]||"");
