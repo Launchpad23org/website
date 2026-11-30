@@ -1073,7 +1073,7 @@ async function match(sub){
         wrong:saved.wrong||0,locked:saved.locked||0,name:mmName(),board:null,sent:null,pick:null,sel:null};
     }
     const s=mmState; s.start=g.start; s.end=g.end; s.mins=g.mins; s.form=g.form; s.tab=g.tab; s.over=phase==="over";
-    const modeBtns=`<div class="mm-mode"><p><b>Will you use the internet to help you during the game?</b> Be honest: there's a separate scoreboard for each.</p>
+    const modeBtns=`<div class="mm-mode"><p><b>Will you use the internet to help you during the game?</b><br>Be honest: there's a separate scoreboard for each.</p>
       <button class="btn ${s.mode==="net"?"btn-main":""}" data-mode="net">🌐 Yes, Internet</button> <button class="btn ${s.mode==="off"?"btn-main":""}" data-mode="off">🔌 No, Unplugged</button></div>`;
     const bindSetup=live=>{ const n=document.getElementById("mm-name"); if(n) n.oninput=()=>{ mmName(n.value.trim()); if(live) s.name=n.value.trim(); };
       document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{ s.mode=b.dataset.mode; mmSave(); document.querySelectorAll("[data-mode]").forEach(x=>x.classList.toggle("btn-main",x===b)); }); };
