@@ -413,7 +413,7 @@ body.ghana{--navy:#006B3F;--navy-dark:#004d2d;--accent:#FCD116;background:#FBF8F
 .imp-topic.wait{color:#8a8a8a;font-weight:600}
 .imp-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;flex:0 0 auto;margin-top:clamp(8px,1.6vh,16px)}
 .imp-row .btn{font-size:clamp(1rem,2.2vh,1.25rem);padding:.6em 1.4em}
-.imp-time{flex:1 1 auto;min-height:0;border-radius:14px;background:#CE1126;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:background-color .4s}
+.imp-time{flex:1 1 auto;min-height:0;overflow:hidden;border-radius:14px;background:#CE1126;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:background-color .4s}
 .imp-time.go{background:#006B3F}
 .imp-time b{font-size:clamp(2.6rem,13vh,7.5rem);line-height:1;font-variant-numeric:tabular-nums;letter-spacing:.02em}
 .imp-time span{font-size:clamp(.85rem,2vh,1.1rem);font-weight:700;margin-top:.4em;text-align:center;padding:0 8px}
@@ -421,11 +421,15 @@ body.ghana{--navy:#006B3F;--navy-dark:#004d2d;--accent:#FCD116;background:#FBF8F
 body.imp-on footer{display:none}
 @media (min-height:520px){body.imp-on{overflow:hidden}}
 .btn-stop{background:#111;color:#fff}
+.btn-pause{background:#FCD116;color:#111}
+.imp-timer .imp-row{gap:6px}
+.imp-timer .imp-row .btn{padding:.55em .9em}
 .btn:disabled{opacity:.45;cursor:default}
 @media (max-width:760px), (orientation:portrait) and (max-width:1100px){
   .imp-main{grid-template-columns:1fr;grid-template-rows:1fr auto}
   .imp-timer .imp-time{flex-direction:row;gap:14px;padding:10px}
   .imp-time b{font-size:clamp(2.4rem,9vh,5rem)}
+  .imp-timer .imp-time span{max-width:42%;margin-top:0;text-align:left}
 }
 </style>
 </head>
@@ -1581,18 +1585,30 @@ async function impromptu(){
   <div class="imp-main"><div class="imp-card"><div class="imp-topic wait" id="imp-topic" aria-live="polite">${list.length?"Press Spin for a topic.":"No topics yet."}</div>
     <div class="imp-row"><button class="btn btn-main" id="imp-spin"${list.length?"":" disabled"}>Spin</button></div></div>
   <div class="imp-card imp-timer"><div class="imp-time" id="imp-time"><b id="imp-sec">0:00</b><span id="imp-msg">Keep talking until it turns green!</span></div>
-    <div class="imp-row"><button class="btn btn-main" id="imp-start">Start</button><button class="btn btn-stop" id="imp-stop" disabled>Stop</button></div></div></div>
+    <div class="imp-row"><button class="btn btn-main" id="imp-start">Start</button><button class="btn btn-pause" id="imp-pause" disabled>Pause</button><button class="btn btn-stop" id="imp-stop" disabled>Stop</button></div></div></div>
   <div class="imp-foot"><a href="${esc(backHref())}">Back</a></div></div>`);
-  const topic=document.getElementById("imp-topic"), spinB=document.getElementById("imp-spin"), box=document.getElementById("imp-time"), sec=document.getElementById("imp-sec"), msg=document.getElementById("imp-msg"), startB=document.getElementById("imp-start"), stopB=document.getElementById("imp-stop");
+  const topic=document.getElementById("imp-topic"), spinB=document.getElementById("imp-spin"), box=document.getElementById("imp-time"), sec=document.getElementById("imp-sec"), msg=document.getElementById("imp-msg"), startB=document.getElementById("imp-start"), pauseB=document.getElementById("imp-pause"), stopB=document.getElementById("imp-stop");
   const fit=()=>fitText(topic,Math.min(64,Math.max(26,window.innerHeight*0.075)),16);
   const show=txt=>{ topic.textContent=txt; topic.classList.remove("wait"); fit(); };
-  fit(); window.onresize=fit;
-  const paint=s=>{ sec.textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0"); const g=s>=30; box.classList.toggle("go",g); msg.textContent=g?"Great! Keep going!":"Keep talking until it turns green!"; };
-  const halt=()=>{ if(impTimer){ clearInterval(impTimer); impTimer=null; } startB.disabled=false; stopB.disabled=true; };
-  const reset=()=>{ halt(); paint(0); };
-  startB.onclick=()=>{ halt(); const t0=performance.now(); paint(0); startB.disabled=true; stopB.disabled=false;
-    impTimer=setInterval(()=>{ if(!document.getElementById("imp-sec")){ clearInterval(impTimer); impTimer=null; return; } paint(Math.floor((performance.now()-t0)/1000)); },200); };
-  stopB.onclick=halt;
+  /* The time always fits inside its box: shrink the digits to the box's width (and height). */
+  const fitSec=()=>{ const row=getComputedStyle(box).flexDirection==="row";
+    const room=()=>box.clientWidth-24-(row?msg.offsetWidth+14:0);
+    let f=Math.min(120,box.clientHeight*(row?0.8:0.55)); sec.style.fontSize=f+"px";
+    while(f>18&&(sec.offsetWidth>room()||sec.offsetHeight>box.clientHeight*(row?0.9:0.7))){ f-=2; sec.style.fontSize=f+"px"; } };
+  let lastLen=0, lastG=null;
+  const paint=s=>{ const t=Math.floor(s/60)+":"+String(s%60).padStart(2,"0"); sec.textContent=t; const g=s>=30;
+    if(g!==lastG){ lastG=g; box.classList.toggle("go",g); msg.textContent=g?"Great! Keep going!":"Keep talking until it turns green!"; lastLen=0; }
+    if(t.length!==lastLen){ lastLen=t.length; fitSec(); } };
+  const fitAll=()=>{ fit(); fitSec(); }; fitAll(); window.onresize=fitAll;
+  /* Start: begin at 0, or carry on after Pause. Pause: hold the time. Stop: end and reset to 0:00. */
+  let elapsed=0, t0=0;
+  const tick=()=>{ if(!document.getElementById("imp-sec")){ clearInterval(impTimer); impTimer=null; return; } paint(Math.floor((elapsed+performance.now()-t0)/1000)); };
+  const buttons=st=>{ startB.disabled=st==="run"; startB.textContent=st==="paused"?"Resume":"Start"; pauseB.disabled=st!=="run"; stopB.disabled=st==="idle"; };
+  const halt=()=>{ if(impTimer){ clearInterval(impTimer); impTimer=null; } };
+  const reset=()=>{ halt(); elapsed=0; paint(0); buttons("idle"); };
+  startB.onclick=()=>{ halt(); t0=performance.now(); impTimer=setInterval(tick,200); tick(); buttons("run"); };
+  pauseB.onclick=()=>{ if(!impTimer) return; elapsed+=performance.now()-t0; halt(); paint(Math.floor(elapsed/1000)); buttons("paused"); };
+  stopB.onclick=reset;
   spinB.onclick=async()=>{
     spinB.disabled=true; reset(); const pick=pickRandom(list); const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
     for(let i=1;i<(reduce?1:18);i++){ if(!document.getElementById("imp-topic")) return; show(pickRandom(list)["Topic"]); await sleep(45+i*i*0.7); }
