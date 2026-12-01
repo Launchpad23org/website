@@ -1592,7 +1592,7 @@ async function impromptu(){
   const show=txt=>{ topic.textContent=txt; topic.classList.remove("wait"); fit(); };
   /* The time always fits inside its box: shrink the digits to the box's width (and height). */
   const fitSec=()=>{ const row=getComputedStyle(box).flexDirection==="row";
-    const room=()=>box.clientWidth-24-(row?msg.offsetWidth+14:0);
+    const room=()=>box.clientWidth*0.86-(row?msg.offsetWidth+14:0);
     let f=Math.min(120,box.clientHeight*(row?0.8:0.55)); sec.style.fontSize=f+"px";
     while(f>18&&(sec.offsetWidth>room()||sec.offsetHeight>box.clientHeight*(row?0.9:0.7))){ f-=2; sec.style.fontSize=f+"px"; } };
   let lastLen=0, lastG=null;
@@ -1600,6 +1600,9 @@ async function impromptu(){
     if(g!==lastG){ lastG=g; box.classList.toggle("go",g); msg.innerHTML=g?"Great! Keep going!":"Keep talking<br>until it turns green!"; lastLen=0; }
     if(t.length!==lastLen){ lastLen=t.length; fitSec(); } };
   const fitAll=()=>{ fit(); fitSec(); }; fitAll(); window.onresize=fitAll;
+  /* Re-measure once the Montserrat font has arrived (it is wider than the stand-in font) and whenever the box changes size. */
+  if(document.fonts){ document.fonts.ready.then(()=>{ if(document.getElementById("imp-sec")) fitAll(); }); document.fonts.onloadingdone=()=>{ if(document.getElementById("imp-sec")) fitAll(); }; }
+  if(window.ResizeObserver){ const ro=new ResizeObserver(()=>{ if(!document.getElementById("imp-sec")){ ro.disconnect(); return; } fitSec(); }); ro.observe(box); }
   /* Start: begin at 0, or carry on after Pause. Pause: hold the time. Stop: end and reset to 0:00. */
   let elapsed=0, t0=0;
   const tick=()=>{ if(!document.getElementById("imp-sec")){ clearInterval(impTimer); impTimer=null; return; } paint(Math.floor((elapsed+performance.now()-t0)/1000)); };
