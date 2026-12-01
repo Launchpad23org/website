@@ -429,7 +429,7 @@ body.imp-on footer{display:none}
   .imp-main{grid-template-columns:1fr;grid-template-rows:1fr auto}
   .imp-timer .imp-time{flex-direction:row;gap:14px;padding:10px}
   .imp-time b{font-size:clamp(2.4rem,9vh,5rem)}
-  .imp-timer .imp-time span{max-width:42%;margin-top:0;text-align:left}
+  .imp-timer .imp-time span{max-width:45%;margin-top:0;text-align:center}
 }
 </style>
 </head>
@@ -1584,7 +1584,7 @@ async function impromptu(){
   view(`<div class="wrap imp"><div class="imp-banner"><img src="${esc(imgSrc("impromptu-band.jpg"))}" alt="Impromptu"></div>
   <div class="imp-main"><div class="imp-card"><div class="imp-topic wait" id="imp-topic" aria-live="polite">${list.length?"Press Spin for a topic.":"No topics yet."}</div>
     <div class="imp-row"><button class="btn btn-main" id="imp-spin"${list.length?"":" disabled"}>Spin</button></div></div>
-  <div class="imp-card imp-timer"><div class="imp-time" id="imp-time"><b id="imp-sec">0:00</b><span id="imp-msg">Keep talking until it turns green!</span></div>
+  <div class="imp-card imp-timer"><div class="imp-time" id="imp-time"><b id="imp-sec">0:00</b><span id="imp-msg">Keep talking<br>until it turns green!</span></div>
     <div class="imp-row"><button class="btn btn-main" id="imp-start">Start</button><button class="btn btn-pause" id="imp-pause" disabled>Pause</button><button class="btn btn-stop" id="imp-stop" disabled>Stop</button></div></div></div>
   <div class="imp-foot"><a href="${esc(backHref())}">Back</a></div></div>`);
   const topic=document.getElementById("imp-topic"), spinB=document.getElementById("imp-spin"), box=document.getElementById("imp-time"), sec=document.getElementById("imp-sec"), msg=document.getElementById("imp-msg"), startB=document.getElementById("imp-start"), pauseB=document.getElementById("imp-pause"), stopB=document.getElementById("imp-stop");
@@ -1597,7 +1597,7 @@ async function impromptu(){
     while(f>18&&(sec.offsetWidth>room()||sec.offsetHeight>box.clientHeight*(row?0.9:0.7))){ f-=2; sec.style.fontSize=f+"px"; } };
   let lastLen=0, lastG=null;
   const paint=s=>{ const t=Math.floor(s/60)+":"+String(s%60).padStart(2,"0"); sec.textContent=t; const g=s>=30;
-    if(g!==lastG){ lastG=g; box.classList.toggle("go",g); msg.textContent=g?"Great! Keep going!":"Keep talking until it turns green!"; lastLen=0; }
+    if(g!==lastG){ lastG=g; box.classList.toggle("go",g); msg.innerHTML=g?"Great! Keep going!":"Keep talking<br>until it turns green!"; lastLen=0; }
     if(t.length!==lastLen){ lastLen=t.length; fitSec(); } };
   const fitAll=()=>{ fit(); fitSec(); }; fitAll(); window.onresize=fitAll;
   /* Start: begin at 0, or carry on after Pause. Pause: hold the time. Stop: end and reset to 0:00. */
