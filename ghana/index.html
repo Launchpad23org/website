@@ -1800,7 +1800,7 @@ function mlDraw(){
       if(a==="remove"&&!confirm(`Remove ${nm} from the line?`)) return; mlPost(a,nm); });
   }
   const cnt=document.getElementById("ml-count");
-  if(cnt){ const d=line.filter(x=>x.done).length; cnt.textContent=line.length?`${d} of ${line.length} presented`:""; }
+  if(cnt){ const d=line.filter(x=>x.done).length; cnt.textContent=line.length?` · ${d} of ${line.length} presented`:""; }
   mlTickNow();
 }
 async function missionLine(sub){
@@ -1821,7 +1821,7 @@ async function missionLine(sub){
   const s=mlState;
   const hostCtl=host?`<div class="ml-host"><button class="btn btn-main" id="ml-go">Start timer</button><button class="btn btn-line" id="ml-reset">Reset timer</button><button class="btn btn-main" id="ml-done" style="background:#f2a33a;color:#12305f">Done ✓ Next cadet</button></div>`:"";
   view(`<div class="wrap page" id="ml-root"><section class="panel">
-    <div class="x-head"><div><h1 style="margin:0">Mission Presentations</h1><p class="x-status" style="margin:4px 0 0">${esc(s.session)} · ${esc(String(s.mins))} minutes each · <span id="ml-count"></span></p></div></div>
+    <div class="x-head"><div><h1 style="margin:0">Mission Presentations</h1><p class="x-status" style="margin:4px 0 0">${esc(s.session)} · ${esc(String(s.mins))} minutes each<span id="ml-count"></span></p></div></div>
     ${host?`<div class="ml-hostbar"><span>Host controls. Cadets see the same timer and line within a few seconds.</span><button class="ml-mini" id="ml-clear">Clear line</button></div>`:""}
     <div class="ml-top">
       <div class="ml-clockbox"><p class="lbl">Now presenting</p><div class="who" id="ml-who">Loading…</div>
