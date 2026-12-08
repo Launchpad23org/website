@@ -431,6 +431,40 @@ body.imp-on footer{display:none}
   .imp-time b{font-size:clamp(2.4rem,9vh,5rem)}
   .imp-timer .imp-time span{max-width:45%;margin-top:0;text-align:center}
 }
+/* Mission Line (launch/#/line) */
+.ml-top{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:start}
+@container (max-width:720px){.ml-top{grid-template-columns:1fr}}
+.ml-clockbox{background:var(--navy);color:#fff;border-radius:16px;padding:22px;text-align:center}
+.ml-clockbox .lbl{font-weight:700;opacity:.85;margin:0}
+.ml-clockbox .who{font-size:1.7rem;font-weight:800;margin:4px 0 6px;overflow-wrap:anywhere}
+.ml-clock{font-weight:800;font-size:5.5rem;line-height:1;font-variant-numeric:tabular-nums;margin:6px 0}
+.ml-clock.warn{color:#f2a33a}.ml-clock.low{color:#ff8a7a}.ml-clock.over{color:#ff8a7a;animation:mlpulse 1s ease-in-out infinite}
+@keyframes mlpulse{50%{opacity:.35}}
+.ml-clockbox .state{font-weight:700;margin:0;min-height:1.4em}
+.ml-clockbox .next{margin:14px 0 0;padding-top:12px;border-top:1px solid rgba(255,255,255,.25);font-weight:700}
+.ml-me{border-radius:12px;padding:14px 18px;margin:0 0 16px;font-weight:700;background:#eef3fb;color:var(--navy)}
+.ml-me.up{background:#f2a33a;color:#12305f;font-size:1.2rem}.ml-me.deck{background:#fff4e0;color:#7a4a00}
+.ml-join{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 16px}
+.ml-join select,.ml-join input{font:inherit;padding:11px 14px;border:2px solid var(--navy);border-radius:999px;min-width:220px;max-width:100%;background:#fff;color:var(--ink)}
+.ml-list{list-style:none;margin:0;padding:0;counter-reset:ml}
+.ml-list li{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;margin:0 0 6px;background:#f4f6fa;font-weight:700;color:var(--ink)}
+.ml-list li .n{min-width:1.8em;color:var(--slate)}
+.ml-list li .nm{flex:1;overflow-wrap:anywhere}
+.ml-list li.done .nm{text-decoration:line-through;color:#8a90a0;font-weight:400}
+.ml-list li.done .n{color:#b3b8c4}
+.ml-list li.now{background:#f2a33a;color:#12305f}.ml-list li.now .n{color:#12305f}
+.ml-list li.deck{background:#fff4e0}
+.ml-list li.me{outline:3px solid var(--navy);outline-offset:-3px}
+.ml-list li .tag{font-size:.8rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.ml-list li.pending{opacity:.55}
+.ml-mini{font:inherit;font-size:.85rem;font-weight:700;border:2px solid var(--navy);background:#fff;color:var(--navy);border-radius:999px;padding:4px 12px;cursor:pointer}
+.ml-host{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:16px 0 0}
+.ml-host .btn{padding:11px 20px}
+#ml-go{background:#fff;color:var(--navy);min-width:150px;justify-content:center}#ml-go:hover{background:#e8eef8}
+#ml-reset{background:transparent;color:#fff;border-color:#fff}
+.ml-clockbox .next:empty{display:none}
+.ml-hostbar{background:#fff4e0;border-radius:12px;padding:12px 16px;margin:0 0 16px;font-weight:700;color:#7a4a00;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.ml-note{font-size:.9rem;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -675,13 +709,16 @@ function convenePanel(w){
     return `<article class="cv-card"><div class="sq${pic?" photo":""}">${sqPic(pic||w.set["Cadet Greatness image"]||"cadet-greatness.jpg","news")}</div><div class="great"><h3>Cadet Greatness</h3>${greatHTML(g["Text (blank line = new paragraph)"])}</div></article>`;}).join("");
   const mf=w.set["Mission update form"];
   const mission=mf&&secOn(w,"Mission Update")?`<article class="cv-card"><div class="sq">${sqPic(w.set["Mission update image"]||"","mission")}</div><div><h3>${esc(w.set["Mission card title"]||"Mission Update")}</h3><p>${esc(w.set["Mission card text"]||"What did you work on? What's next?")}</p><div class="btn-row"><a class="btn btn-main" href="${esc(mf)}" target="_blank" rel="noopener">${esc(w.set["Mission button text"]||"Post my update")}</a></div></div></article>`:"";
+  const mlOn=/^y/i.test(w.set["Show Mission Line"]||"");
+  const mlm=parseFloat(w.set["Mission Line minutes"])||3; const mlMins=["Zero","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten"][mlm]||String(mlm);
+  const mline=mlOn?`<article class="cv-card"><div class="sq">${sqPic(w.set["Mission Line image"]||"","mission")}</div><div><h3>Mission Presentations</h3><p>${mlMins} minute${mlMins==="One"?"":"s"} to share your Mission. Get in line!</p><div class="btn-row"><a class="btn btn-main" href="#/line">Get in Line</a></div></div></article>`:"";
   const agOn=/^y/i.test(w.set["Show Atomic Geography"]||"");
   const agm=parseInt(w.set["Atomic Geography minutes"])||10; const agMins=["Zero","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten"][agm]||String(agm);
   const atom=agOn?`<article class="cv-card"><div class="sq">${sqPic(w.set["Atomic Geography image"]||"atomic-geography.jpg","10x10")}</div><div><h3>Atomic Geography</h3><p>118 elements. One world. ${agMins} minute${agMins==="One"?"":"s"}.</p><div class="btn-row"><a class="btn btn-main" href="#/atomic">Play</a></div></div></article>`:"";
   const aaOn=/^y/i.test(w.set["Show Art Attack"]||"");
   const aam=parseInt(w.set["Art Attack minutes"])||5; const aaMins=["Zero","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten"][aam]||String(aam);
   const artat=aaOn?`<article class="cv-card"><div class="sq">${sqPic(w.set["Art Attack image"]||"art-attack.jpg","10x10")}</div><div><h3>Art Attack</h3><p>20 masterpieces. 40 matches. ${aaMins} minute${aaMins==="One"?"":"s"}.</p><div class="btn-row"><a class="btn btn-main" href="#/artattack">Play</a></div></div></article>`:"";
-  const cards=ann+great+mission+tenx+atom+artat; if(!cards) return "";
+  const cards=ann+great+mission+mline+tenx+atom+artat; if(!cards) return "";
   return `<section class="panel tint t-convene"><h2 class="sec">Convene</h2><div class="cv">${cards}</div></section>`;
 }
 function considerPanel(w){
@@ -1626,16 +1663,200 @@ async function impromptu(){
   };
 }
 
+/* ===== Mission Line (launch/#/line; host controls at launch/#/line/host) =====
+   Cadets pick their secret name and get in line; everyone sees the same line and the same countdown.
+   Every action (join, leave, done, undo, remove, timer start/pause/reset, clear) is posted as one row
+   through the Atomic Geography score form, so it lands in the Atomic Geography Scores tab with
+   Player = "LINE|<session>|<action>|<data>|<device>|<id>" and Round = "LINE" (the Atomic scoreboard ignores
+   these rows). Every page reads those rows back every few seconds and replays them in order.
+   Settings (Wednesday Settings): Show Mission Line, Mission Line minutes, Mission Line session, Mission Line image,
+   and optionally Mission Line form / Mission Line log tab to use a different form.
+   Names for the dropdown: the Mission Line Names tab (copied by formula from Secret Names in L23 || Master). */
+const ML_HOST_HASH="dd05f523db2fcd8bdbd4a66f75d9e607e0112280107a82dfdff22b6ed7a8e8cc"; /* SHA-256 of the host passcode */
+let mlPoll=null, mlTick=null, mlSetPoll=null, mlState=null;
+function stopLine(){ clearInterval(mlPoll); clearInterval(mlTick); clearInterval(mlSetPoll); mlPoll=mlTick=mlSetPoll=null; mlState=null; }
+function mlStore(k,v){ try{ if(v===null) localStorage.removeItem(k); else if(v!==undefined) localStorage.setItem(k,v); return localStorage.getItem(k)||""; }catch(e){ return v||""; } }
+function mlDevice(){ let id=mlStore("lp23-device"); if(!id) id=mlStore("lp23-device","d"+Date.now().toString(36)+Math.random().toString(36).slice(2,8)); return id||"d?"; }
+const mlClean=v=>String(v==null?"":v).replace(/[|\r\n\t]/g," ").replace(/\s+/g," ").trim().slice(0,40);
+const mlKey=v=>mlClean(v).toLowerCase();
+async function mlHash(t){ const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join(""); }
+function mlFmt(ms){ const neg=ms<0; const s=neg?Math.floor(-ms/1000):Math.ceil(ms/1000); const t=`${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`; return neg?"+"+t:t; }
+function mlSettings(set){
+  const mins=parseFloat(set["Mission Line minutes"])||3;
+  return {session:mlClean(set["Mission Line session"]||"Mission Line")||"Mission Line",total:Math.round(mins*60000),mins,
+    form:set["Mission Line form"]||set["Atomic Geography score form"]||"",tab:set["Mission Line log tab"]||"Atomic Geography Scores"};
+}
+async function mlLoadSettings(){ const rows=await freshTab("Wednesday Settings"); const set={}; rows.forEach(r=>{ const k=r["Setting (don't change)"]; if(k) set[k]=(r["Value"]||"").trim(); }); return set; }
+async function mlFetchLog(s){
+  const q=`select B where B starts with 'LINE|${s.session.replace(/'/g,"")}|'`;
+  const url=`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(s.tab)}&tq=${encodeURIComponent(q)}&_=${Date.now()}`;
+  const r=await fetch(url,{cache:"no-store"}); if(!r.ok) throw new Error("line");
+  const t=await r.text(); if(/^\s*</.test(t)) throw new Error("line");
+  return t.split("\n").slice(1).map(l=>l.trim().replace(/^"|"$/g,"").replace(/""/g,'"')).filter(l=>l.startsWith("LINE|"));
+}
+async function mlFetchNames(){
+  try{ const rows=await freshTab("Mission Line Names");
+    return [...new Set(rows.map(r=>mlClean(r["Secret name"])).filter(n=>n&&!n.startsWith("#")))].sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:"base"}));
+  }catch(e){ return []; }
+}
+/* Replay the log: the line keeps its order; presented cadets stay (struck through) so everyone can see where we are. */
+function mlReplay(raws,total){
+  let line=[], timer={run:false,left:total};
+  const find=n=>line.find(x=>mlKey(x.name)===mlKey(n));
+  raws.forEach(raw=>{ const p=raw.split("|"), act=p[2], d=p[3]||"";
+    if(act==="clear"){ line=[]; timer={run:false,left:total}; }
+    else if(act==="join"){ if(d&&!find(d)) line.push({name:d,done:false}); }
+    else if(act==="leave"){ line=line.filter(x=>!(mlKey(x.name)===mlKey(d)&&!x.done)); }
+    else if(act==="remove"){ line=line.filter(x=>mlKey(x.name)!==mlKey(d)); }
+    else if(act==="done"){ const x=find(d); if(x&&!x.done){ x.done=true; timer={run:false,left:total}; } }
+    else if(act==="undo"){ const x=find(d); if(x) x.done=false; }
+    else if(act==="start"){ const end=+d; if(end) timer={run:true,end}; }
+    else if(act==="pause"){ const l=+d; timer={run:false,left:isNaN(l)?total:l}; }
+    else if(act==="reset"){ timer={run:false,left:total}; }
+  });
+  return {line,timer};
+}
+function mlCurrent(){ const s=mlState; const seen=new Set(s.log.map(r=>r.split("|")[5]));
+  s.pending=s.pending.filter(p=>!seen.has(p.id)&&Date.now()-p.t<60000);
+  const st=mlReplay(s.log.concat(s.pending.map(p=>p.raw)),s.total);
+  const waiting=st.line.filter(x=>!x.done); st.now=waiting[0]||null; st.next=waiting[1]||null; return st; }
+function mlPost(act,data){
+  const s=mlState; if(!s) return; const id=Math.random().toString(36).slice(2,9);
+  const raw=["LINE",s.session,act,mlClean(data),mlDevice(),id].join("|");
+  s.pending.push({raw,id,t:Date.now()});
+  if(s.form){ const u=formLink(s.form,{PLAYER:raw,NAME:s.host?"Host":(s.me||"Cadet"),SCORE:"0",ROUND:"LINE"}).replace("/viewform?usp=pp_url&","/formResponse?")+"&submit=Submit";
+    fetch(u,{mode:"no-cors"}).catch(()=>{}); }
+  mlDraw(); mlTickNow();
+}
+function mlLeft(t){ return t.run?t.end-Date.now():t.left; }
+function mlTickNow(){
+  const s=mlState; if(!s) return; const c=document.getElementById("ml-clock"); if(!c) return;
+  const st=s.st||mlCurrent(), t=st.timer, left=mlLeft(t);
+  c.textContent=left>0?mlFmt(left):(s.host&&t.run?mlFmt(left):"0:00");
+  c.className="ml-clock"+(left<=0?" over":left<=30000?" low":left<=60000?" warn":"");
+  const stt=document.getElementById("ml-statetxt");
+  if(stt) stt.textContent=left<=0?"Time's up!":t.run?"":(left>=s.total?"Ready when you are":"Paused");
+  const me=document.getElementById("ml-deckleft");
+  if(me) me.textContent=t.run&&left>0?`About ${mlFmt(left)} until your turn.`:"Get ready.";
+  const hb=document.getElementById("ml-go");
+  if(hb){ const want=t.run?"Pause":(left<s.total&&left>0?"Resume":"Start timer"); if(hb.textContent!==want) hb.textContent=want; }
+}
+function mlDraw(){
+  const s=mlState; if(!s||!document.getElementById("ml-root")) return;
+  const st=s.st=mlCurrent(), line=st.line, meKey=mlKey(s.me);
+  const mine=s.me?line.find(x=>mlKey(x.name)===meKey):null;
+  /* presenter box */
+  const who=document.getElementById("ml-who"); if(who) who.textContent=st.now?st.now.name:(line.length?"Everyone has presented!":"Nobody in line yet");
+  const nx=document.getElementById("ml-next"); if(nx) nx.innerHTML=st.next?`Up next: ${esc(st.next.name)}`:"";
+  /* my status */
+  const meBox=document.getElementById("ml-me");
+  if(meBox&&!s.host){
+    let cls="ml-me", txt="";
+    if(mine&&mine.done) txt=`Thanks for presenting, ${esc(mine.name)}! 🚀`;
+    else if(mine&&st.now===mine){ cls+=" up"; txt=`You're up, ${esc(mine.name)}! Unmute and share your Mission.`; }
+    else if(mine&&st.next===mine){ cls+=" deck"; txt=`You're next! <span id="ml-deckleft">Get ready.</span>`; }
+    else if(mine){ const ahead=line.filter(x=>!x.done).indexOf(mine); txt=`You're in line as ${esc(mine.name)}: ${ahead} cadet${ahead===1?"":"s"} before you.`; }
+    else txt="Pick your secret name, then press Get in Line.";
+    meBox.className=cls; meBox.innerHTML=txt;
+  }
+  /* join area: rebuilt only when it would change, so a dropdown in use isn't reset */
+  const join=document.getElementById("ml-join");
+  if(join){
+    const taken=new Set(line.map(x=>mlKey(x.name)));
+    const avail=s.names.filter(n=>!taken.has(mlKey(n)));
+    const key=(s.host?"H":mine?"IN:"+mine.name+(mine.done?"d":""):"OUT")+"|"+avail.join(",");
+    const ae=document.activeElement, busy=join.contains(ae)&&/^(SELECT|INPUT)$/.test(ae.tagName);
+    if(join.dataset.key!==key&&!busy){
+      join.dataset.key=key;
+      if(mine&&!s.host){ join.innerHTML=mine.done?"":`<button class="btn btn-line" id="ml-leave">Leave the line</button>`;
+        const lv=document.getElementById("ml-leave"); if(lv) lv.onclick=()=>{ if(confirm(`Take ${mine.name} out of the line?`)) mlPost("leave",mine.name); };
+      } else {
+        const keep=s.pick||"";
+        join.innerHTML=`<select id="ml-pick" aria-label="${s.host?"Add a cadet":"Your secret name"}"><option value="">${s.host?"Add a cadet…":"Choose your secret name…"}</option>${avail.map(n=>`<option${n===keep?" selected":""}>${esc(n)}</option>`).join("")}<option value="__other">${s.host?"Someone else…":"My secret name isn't listed"}</option></select>
+          <input id="ml-other" maxlength="30" autocomplete="off" placeholder="Type your secret name" ${keep==="__other"?"":"hidden"}>
+          <button class="btn btn-main" id="ml-joinbtn">${s.host?"Add to line":"Get in Line"}</button>`;
+        const pk=document.getElementById("ml-pick"), ot=document.getElementById("ml-other");
+        pk.onchange=()=>{ s.pick=pk.value; ot.hidden=pk.value!=="__other"; if(!ot.hidden) ot.focus(); };
+        const go=()=>{ const n=mlClean(pk.value==="__other"?ot.value:pk.value); if(!n){ (pk.value==="__other"?ot:pk).focus(); return; }
+          if(taken.has(mlKey(n))){ alert(`${n} is already in the line.`); return; }
+          if(!s.host){ s.me=n; mlStore("lp23-line-me|"+s.session,n); }
+          s.pick=""; mlPost("join",n); };
+        document.getElementById("ml-joinbtn").onclick=go; ot.onkeydown=e=>{ if(e.key==="Enter") go(); };
+      }
+    }
+  }
+  /* the line */
+  const list=document.getElementById("ml-list");
+  if(list){
+    const pend=new Set(s.pending.filter(p=>p.raw.split("|")[2]==="join").map(p=>mlKey(p.raw.split("|")[3])));
+    let n=0;
+    list.innerHTML=line.length?line.map(x=>{ n++; const isNow=x===st.now, isNext=x===st.next;
+      const cls=[x.done?"done":"",isNow?"now":"",isNext?"deck":"",mine===x&&!s.host?"me":"",pend.has(mlKey(x.name))?"pending":""].filter(Boolean).join(" ");
+      const tag=isNow?`<span class="tag">Presenting</span>`:isNext?`<span class="tag">Up next</span>`:"";
+      const hostBtns=s.host?`<button class="ml-mini" data-act="${x.done?"undo":"done"}" data-n="${esc(x.name)}">${x.done?"Undo":"Done"}</button><button class="ml-mini" data-act="remove" data-n="${esc(x.name)}" aria-label="Remove ${esc(x.name)}">✕</button>`:"";
+      return `<li class="${cls}"><span class="n">${n}.</span><span class="nm">${esc(x.name)}</span>${tag}${hostBtns}</li>`; }).join("")
+      :`<li><span class="nm" style="font-weight:400">The line is empty. Be the first!</span></li>`;
+    if(s.host) list.querySelectorAll(".ml-mini").forEach(b=>b.onclick=()=>{ const a=b.dataset.act, nm=b.dataset.n;
+      if(a==="remove"&&!confirm(`Remove ${nm} from the line?`)) return; mlPost(a,nm); });
+  }
+  const cnt=document.getElementById("ml-count");
+  if(cnt){ const d=line.filter(x=>x.done).length; cnt.textContent=line.length?`${d} of ${line.length} presented`:""; }
+  mlTickNow();
+}
+async function missionLine(sub){
+  let set; try{ set=await mlLoadSettings(); }catch(e){ set={}; }
+  const g=mlSettings(set);
+  const wantHost=sub==="host";
+  let host=false;
+  if(wantHost&&mlStore("lp23-line-host")===ML_HOST_HASH) host=true;
+  if(wantHost&&!host){
+    view(`<div class="wrap page" id="ml-root"><section class="panel"><h1>Mission Line: host</h1><p>Type the host passcode.</p>
+      <div class="ml-join"><input id="ml-pass" type="password" autocomplete="off" aria-label="Host passcode"><button class="btn btn-main" id="ml-passgo">Open host controls</button></div>
+      <p class="ml-note" id="ml-passmsg"></p></section><a href="#/line">Go to the cadet view</a></div>`);
+    const inp=document.getElementById("ml-pass"), go=async()=>{ const h=await mlHash(inp.value.trim().toLowerCase());
+      if(h===ML_HOST_HASH){ mlStore("lp23-line-host",h); route(); } else { document.getElementById("ml-passmsg").textContent="That's not it. Try again."; inp.select(); } };
+    document.getElementById("ml-passgo").onclick=go; inp.onkeydown=e=>{ if(e.key==="Enter") go(); }; inp.focus(); return;
+  }
+  mlState={...g,host,me:host?"":mlStore("lp23-line-me|"+g.session),names:[],log:[],pending:[],pick:"",st:null};
+  const s=mlState;
+  const hostCtl=host?`<div class="ml-host"><button class="btn btn-main" id="ml-go">Start timer</button><button class="btn btn-line" id="ml-reset">Reset timer</button><button class="btn btn-main" id="ml-done" style="background:#f2a33a;color:#12305f">Done ✓ Next cadet</button></div>`:"";
+  view(`<div class="wrap page" id="ml-root"><section class="panel">
+    <div class="x-head"><div><h1 style="margin:0">Mission Presentations</h1><p class="x-status" style="margin:4px 0 0">${esc(s.session)} · ${esc(String(s.mins))} minutes each · <span id="ml-count"></span></p></div></div>
+    ${host?`<div class="ml-hostbar"><span>Host controls. Cadets see the same timer and line within a few seconds.</span><button class="ml-mini" id="ml-clear">Clear line</button></div>`:""}
+    <div class="ml-top">
+      <div class="ml-clockbox"><p class="lbl">Now presenting</p><div class="who" id="ml-who">Loading…</div>
+        <div class="ml-clock" id="ml-clock">${mlFmt(s.total)}</div><p class="state" id="ml-statetxt"></p>${hostCtl}<p class="next" id="ml-next"></p></div>
+      <div>${host?"":`<div class="ml-me" id="ml-me">Loading…</div>`}<div class="ml-join" id="ml-join"></div><h2 class="sec" style="margin:0 0 8px">The line</h2><ol class="ml-list" id="ml-list"><li><span class="nm">Loading…</span></li></ol></div>
+    </div>
+    <p class="ml-note" style="margin-top:18px">The line refreshes by itself every few seconds. No need to reload.</p>
+  </section><a href="#/">Back to this week</a></div>`);
+  if(host){
+    document.getElementById("ml-go").onclick=()=>{ const t=(s.st||mlCurrent()).timer, left=mlLeft(t);
+      if(t.run) mlPost("pause",String(Math.round(left))); else mlPost("start",String(Date.now()+(left>0?left:s.total))); };
+    document.getElementById("ml-reset").onclick=()=>mlPost("reset","");
+    document.getElementById("ml-done").onclick=()=>{ const st=s.st||mlCurrent(); if(st.now) mlPost("done",st.now.name); };
+    document.getElementById("ml-clear").onclick=()=>{ if(confirm("Clear the whole line and start fresh? Everyone's names will disappear from the line.")) mlPost("clear",""); };
+  }
+  const refresh=async()=>{ if(mlState!==s) return; try{ const log=await mlFetchLog(s); if(mlState!==s) return; s.log=log; mlDraw(); }catch(e){} };
+  const [names]=await Promise.all([mlFetchNames(),refresh()]); if(mlState!==s) return;
+  s.names=names; mlDraw(); mlTickNow();
+  mlTick=setInterval(()=>{ if(!document.getElementById("ml-root")){ stopLine(); return; } mlTickNow(); },250);
+  mlPoll=setInterval(()=>{ if(!document.getElementById("ml-root")){ stopLine(); return; } if(!document.hidden) refresh(); },4000);
+  mlSetPoll=setInterval(async()=>{ if(mlState!==s) return; try{ const ns=mlSettings(await mlLoadSettings()); if(mlState!==s) return;
+      if(ns.session!==s.session){ route(); return; } s.total=ns.total; s.mins=ns.mins; s.form=ns.form; s.tab=ns.tab; s.names=await mlFetchNames(); mlDraw(); }catch(e){} },30000);
+}
+
 /* ===== Routes ===== */
 async function route(){
   if(impTimer){ clearInterval(impTimer); impTimer=null; } window.onresize=null; document.body.classList.remove("imp-on");
   const h=location.hash.replace(/^#\/?/,""); const p=h.split("/");
-  stopBoard(); stopAtomic(); stopMatch(); stopLab();
+  stopBoard(); stopAtomic(); stopMatch(); stopLab(); stopLine();
   try{
     if(p[0]==="10x10") await board();
     else if(p[0]==="atomic") await atomic();
     else if(p[0]==="artattack") await match(p[1]);
     else if(p[0]==="lab") await lab();
+    else if(p[0]==="line") await missionLine(p[1]);
     else if(p[0]==="quote") await quote(p[1],p[2]);
     else if(p[0]==="spin") await spin();
     else if(p[0]==="quotes") await list();
