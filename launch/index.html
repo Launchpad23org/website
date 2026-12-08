@@ -494,7 +494,7 @@ async function load(){
   const res=await Promise.all(names.map(n=>cachedTab(n).catch(()=>[])));
   const reels={}; res[6].forEach(r=>Object.entries(r).forEach(([k,v])=>{ if(!k) return; (reels[k]=reels[k]||[]); if(v) reels[k].push(v); }));
   DATA={quotes:res[0].filter(q=>q["Passage"]&&shown(q)&&q["Number"]),schedule:res[1].filter(s=>s["Session"]&&shown(s)),
-        week:res[2],clubs:res[3].filter(c=>c["Name"]),games:res[4].filter(g=>g["Game"]&&g["Link"]),
+        week:res[2],clubs:res[3].filter(c=>c["Name"]&&shown(c)),games:res[4].filter(g=>g["Game"]&&g["Link"]),
         topics:res[5].filter(t=>t["Topic"]&&shown(t)),reels,archive:res[7],art:res[8]};
   return DATA;
 }
@@ -657,12 +657,15 @@ const SQ={
 };
 function paras(t){ return String(t||"").split(/\n\s*\n/).map(p=>p.trim()).filter(Boolean).map(p=>`<p>${esc(p)}</p>`).join(""); }
 function sqPic(file,fallback){ return file?`<img src="${esc(imgSrc(file))}" alt="">`:SQ[fallback]; }
+/* Section switches in Wednesday Settings: "Show <section>" = No hides it; blank or Yes shows it. */
+const secOn=(w,k)=>!/^n/i.test(w.set["Show "+k]||"Yes");
 function convenePanel(w){
+  if(!secOn(w,"Convene")) return "";
   const on=!/^n/i.test(w.set["Show the 10x10 warm-up"]||"Yes");
   const m=parseInt(w.set["10x10 minutes"])||10; const mins=["Zero","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten"][m]||String(m);
   const news=w.news.filter(r=>r["Announcement"]||r["Subject (shown in bold)"]);
   const tenx=on?`<article class="cv-card"><div class="sq">${sqPic(w.set["10x10 image"]||"10x10.jpg","10x10")}</div><div><h3>10x10 Flex</h3><p>Ten topics. Ten facts. ${mins} minute${mins==="One"?"":"s"}.</p><div class="btn-row"><a class="btn btn-main" href="#/10x10">Open the board</a></div></div></article>`:"";
-  const ann=`<article class="cv-card"><div class="sq">${sqPic(w.set["Announcements image"]||"announcements.jpg","news")}</div><div><h3>Announcements</h3>${news.length?`<ul class="ann">${news.map(n=>{const t=(n["Subject (shown in bold)"]||"").trim().replace(/[.:]$/,"");return `<li>${t?`<b>${esc(t)}.</b> `:""}${linkify(n["Announcement"])}</li>`;}).join("")}</ul>`:`<p>No announcements this week.</p>`}</div></article>`;
+  const ann=!secOn(w,"Announcements")?"":`<article class="cv-card"><div class="sq">${sqPic(w.set["Announcements image"]||"announcements.jpg","news")}</div><div><h3>Announcements</h3>${news.length?`<ul class="ann">${news.map(n=>{const t=(n["Subject (shown in bold)"]||"").trim().replace(/[.:]$/,"");return `<li>${t?`<b>${esc(t)}.</b> `:""}${linkify(n["Announcement"])}</li>`;}).join("")}</ul>`:`<p>No announcements this week.</p>`}</div></article>`;
   const greatHTML=t=>String(t).replace(/\r/g,"").split(/\n\s*\n/).map(p=>p.trim()).filter(Boolean).map(p=>{
     const ls=p.split("\n").map(l=>l.trim()).filter(Boolean);
     const fmt=l=>linkify(l).replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>").replace(/\*([^*]+)\*/g,"<em>$1</em>");
@@ -671,17 +674,18 @@ function convenePanel(w){
   const great=w.great.map(g=>{const pic=(g["Picture"]||"").trim();
     return `<article class="cv-card"><div class="sq${pic?" photo":""}">${sqPic(pic||w.set["Cadet Greatness image"]||"cadet-greatness.jpg","news")}</div><div class="great"><h3>Cadet Greatness</h3>${greatHTML(g["Text (blank line = new paragraph)"])}</div></article>`;}).join("");
   const mf=w.set["Mission update form"];
-  const mission=mf?`<article class="cv-card"><div class="sq">${sqPic(w.set["Mission update image"]||"","mission")}</div><div><h3>${esc(w.set["Mission card title"]||"Mission Update")}</h3><p>${esc(w.set["Mission card text"]||"What did you work on? What's next?")}</p><div class="btn-row"><a class="btn btn-main" href="${esc(mf)}" target="_blank" rel="noopener">${esc(w.set["Mission button text"]||"Post my update")}</a></div></div></article>`:"";
+  const mission=mf&&secOn(w,"Mission Update")?`<article class="cv-card"><div class="sq">${sqPic(w.set["Mission update image"]||"","mission")}</div><div><h3>${esc(w.set["Mission card title"]||"Mission Update")}</h3><p>${esc(w.set["Mission card text"]||"What did you work on? What's next?")}</p><div class="btn-row"><a class="btn btn-main" href="${esc(mf)}" target="_blank" rel="noopener">${esc(w.set["Mission button text"]||"Post my update")}</a></div></div></article>`:"";
   const agOn=/^y/i.test(w.set["Show Atomic Geography"]||"");
   const agm=parseInt(w.set["Atomic Geography minutes"])||10; const agMins=["Zero","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten"][agm]||String(agm);
   const atom=agOn?`<article class="cv-card"><div class="sq">${sqPic(w.set["Atomic Geography image"]||"atomic-geography.jpg","10x10")}</div><div><h3>Atomic Geography</h3><p>118 elements. One world. ${agMins} minute${agMins==="One"?"":"s"}.</p><div class="btn-row"><a class="btn btn-main" href="#/atomic">Play</a></div></div></article>`:"";
   const aaOn=/^y/i.test(w.set["Show Art Attack"]||"");
   const aam=parseInt(w.set["Art Attack minutes"])||5; const aaMins=["Zero","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten"][aam]||String(aam);
   const artat=aaOn?`<article class="cv-card"><div class="sq">${sqPic(w.set["Art Attack image"]||"art-attack.jpg","10x10")}</div><div><h3>Art Attack</h3><p>20 masterpieces. 40 matches. ${aaMins} minute${aaMins==="One"?"":"s"}.</p><div class="btn-row"><a class="btn btn-main" href="#/artattack">Play</a></div></div></article>`:"";
-  return `<section class="panel tint t-convene"><h2 class="sec">Convene</h2><div class="cv">${ann}${great}${mission}${tenx}${atom}${artat}</div></section>`;
+  const cards=ann+great+mission+tenx+atom+artat; if(!cards) return "";
+  return `<section class="panel tint t-convene"><h2 class="sec">Convene</h2><div class="cv">${cards}</div></section>`;
 }
 function considerPanel(w){
-  if(!w.topics.length) return "";
+  if(!w.topics.length||!secOn(w,"Consider")) return "";
   return `<section class="panel tint t-consider"><h2 class="sec">Consider</h2><div class="cs">${w.topics.map(t=>`<article class="cs-card">${t["Image (16:9)"]?`<div class="wide"><img src="${esc(imgSrc(t["Image (16:9)"]))}" alt=""></div>`:""}<div class="txt"><h3>${esc(t["Topic"])}</h3>${t["Host"]?`<p class="host">Hosted by ${esc(t["Host"])}</p>`:""}${paras(t["Description (blank line = new paragraph)"])}${t["Button link (optional)"]?`<div class="btn-row" style="margin-top:6px"><a class="btn btn-main" href="${esc(t["Button link (optional)"])}" target="_blank" rel="noopener">${esc(t["Button text (optional)"]||"Open")}</a></div>`:""}</div></article>`).join("")}</div></section>`;
 }
 function toolsPanel(tools){
@@ -691,7 +695,7 @@ function toolsPanel(tools){
     return `<article class="launch tool">${pic}<h3>${esc(t["Title"])}</h3>${t["Subtitle"]?`<p>${esc(t["Subtitle"])}</p>`:""}<div class="btn-row">${link?`<a class="btn btn-main" href="${esc(link)}" target="_blank" rel="noopener">Open</a>`:`<span class="host">Coming soon</span>`}</div></article>`; }).join("")}</div></section>`;
 }
 function debriefPanel(w){
-  const exit=w.set["Exit ticket form"]; if(!exit) return "";
+  const exit=w.set["Exit ticket form"]; if(!exit||!secOn(w,"Launch Debrief")) return "";
   const topics=w.topics.length?w.topics:[{"Topic":"Launchpad23"}];
   return `<section class="panel tint t-debrief"><h2 class="sec">Launch Debrief</h2><div class="cs"><article class="cs-card"><div class="wide"><img src="${esc(imgSrc(w.set["Debrief image"]||"debrief.jpg"))}" alt="The L23 Debrief"></div><div class="txt"><h3>How did today go?</h3><p>Click the topic you joined:</p><div class="btn-row" style="margin-top:6px">${topics.map(t=>`<a class="btn btn-main" href="${esc(formLink(exit,{TOPIC:t["Topic"]}))}" target="_blank" rel="noopener">${esc(String(t["Topic"]).split(":")[0].trim())}${t["Host"]?` (${esc(t["Host"])})`:""}</a>`).join("")}</div></div></article></div></section>`;
 }
@@ -706,8 +710,8 @@ async function home(){
     html=`<section class="week-banner"><img src="${esc(imgSrc(w.set["Banner image"]||"this-week-banner.jpg"))}" alt="This Week at Launchpad23" width="1920" height="640"></section>`;
     setSeason(w.set["Season"]);
     html+=convenePanel(w)+considerPanel(w)+debriefPanel(w);
-    html+=mine.map(s=>sessionPanel(d,s,`<h2 class="sec">Connect</h2>`," tint t-connect")).join("");
-    html+=toolsPanel(tools);
+    if(secOn(w,"Connect")) html+=mine.map(s=>sessionPanel(d,s,`<h2 class="sec">Connect</h2>`," tint t-connect")).join("");
+    if(secOn(w,"Tools & Games")) html+=toolsPanel(tools);
   } else {
     html=tueHome(await tueP,d);
   }
