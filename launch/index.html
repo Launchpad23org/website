@@ -465,6 +465,22 @@ body.imp-on footer{display:none}
 .ml-clockbox .next:empty{display:none}
 .ml-hostbar{background:#fff4e0;border-radius:12px;padding:12px 16px;margin:0 0 16px;font-weight:700;color:#7a4a00;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
 .ml-note{font-size:.9rem;color:var(--muted)}
+/* Guess Who? (launch/#/guess) */
+.gw-facts{display:grid;gap:10px;margin:0 0 14px}
+.gw-facts input,.gw-pick select,.gw-who select{font:inherit;padding:10px 12px;border:2px solid #c9d4e6;border-radius:10px;width:100%;box-sizing:border-box}
+.gw-warn{background:#fff4e0;color:#7a4a00;border-radius:12px;padding:12px 16px;font-weight:700;margin:0 0 14px}
+.gw-bundles{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin:14px 0}
+.gw-b{background:#fff;border:2px solid #dbe3f0;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.gw-b.set{border-color:var(--navy)}
+.gw-b.ok{border-color:#1d6b3f;background:#f0f8f2}.gw-b.no{border-color:#b3261e;background:#fdf1f0}
+.gw-b ol{margin:0;padding-left:20px}.gw-b li{margin:0 0 4px}
+.gw-b .n{font-weight:800;color:var(--navy)}
+.gw-own{font-weight:800;color:var(--navy);font-size:1.05rem}
+.gw-score{list-style:none;margin:0;padding:0;counter-reset:gw}
+.gw-score li{display:flex;justify-content:space-between;gap:12px;padding:10px 14px;border-radius:10px;background:#eef3fb;margin:0 0 6px;font-weight:700}
+.gw-score li.me{background:#fde7c4}
+.gw-tag{font-size:.85rem;color:var(--muted);font-weight:600}
+.gw-hidden{opacity:.45}
 </style>
 </head>
 <body>
@@ -718,7 +734,9 @@ function convenePanel(w){
   const aaOn=/^y/i.test(w.set["Show Art Attack"]||"");
   const aam=parseInt(w.set["Art Attack minutes"])||5; const aaMins=["Zero","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten"][aam]||String(aam);
   const artat=aaOn?`<article class="cv-card"><div class="sq">${sqPic(w.set["Art Attack image"]||"art-attack.jpg","10x10")}</div><div><h3>Art Attack</h3><p>20 masterpieces. 40 matches. ${aaMins} minute${aaMins==="One"?"":"s"}.</p><div class="btn-row"><a class="btn btn-main" href="#/artattack">Play</a></div></div></article>`:"";
-  const cards=ann+great+mission+mline+tenx+atom+artat; if(!cards) return "";
+  const gwOn=/^y/i.test(w.set["Show Guess Who"]||"");
+  const gwho=gwOn?`<article class="cv-card"><div class="sq">${sqPic(w.set["Guess Who image"]||"guess-who.jpg","news")}</div><div><h3>Guess Who?</h3><p>Three facts nobody would guess. Can you match your classmates to theirs?</p><div class="btn-row"><a class="btn btn-main" href="#/guess">Play</a></div></div></article>`:"";
+  const cards=ann+great+mission+mline+tenx+atom+artat+gwho; if(!cards) return "";
   return `<section class="panel tint t-convene"><h2 class="sec">Convene</h2><div class="cv">${cards}</div></section>`;
 }
 function considerPanel(w){
@@ -1846,17 +1864,192 @@ async function missionLine(sub){
       if(ns.session!==s.session){ route(); return; } s.total=ns.total; s.mins=ns.mins; s.form=ns.form; s.tab=ns.tab; s.names=await mlFetchNames(); mlDraw(); }catch(e){} },30000);
 }
 
+/* ===== Guess Who? (launch/#/guess; host controls at launch/#/guess/host) =====
+   Same plumbing as the Mission Line: every action is posted as one row through the Atomic Geography score form
+   (Player = "GW|<session>|<action>|<data>|<device>|<id>", Round = "GW"; the Atomic scoreboard ignores them),
+   and every page reads those rows back every few seconds and replays them in order.
+   Actions: phase (collect:<endMs> | match:<endMs> | reveal | idle), facts (a cadet's three facts), guess (a cadet's
+   matches), hide/unhide (host hides a bundle), addname (host adds a secret name), clear (start over).
+   Bundle owners are stored as a short hash of the secret name, not the name itself, so the answers aren't sitting in the sheet in plain sight.
+   Host passcode = the Mission Line host passcode. Names = Mission Line Names tab + any the host adds.
+   Settings (Wednesday Settings): Show Guess Who, Guess Who image, Guess Who session. */
+let gwPoll=null, gwTick=null, gwState=null, gwPostT=null;
+function stopGuess(){ clearInterval(gwPoll); clearInterval(gwTick); clearTimeout(gwPostT); gwPoll=gwTick=null; gwState=null; }
+const GW_MIN=5;
+const gwText=v=>String(v==null?"":v).replace(/[\r\n\t]/g," ").replace(/\s+/g," ").trim().slice(0,160);
+async function gwOwnerHash(session,name){ return (await mlHash("gw|"+session+"|"+mlKey(name))).slice(0,16); }
+async function gwFetchLog(s){
+  const q=`select B where B starts with 'GW|${s.session.replace(/'/g,"")}|'`;
+  const url=`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(s.tab)}&tq=${encodeURIComponent(q)}&_=${Date.now()}`;
+  const r=await fetch(url,{cache:"no-store"}); if(!r.ok) throw new Error("gw");
+  const t=await r.text(); if(/^\s*</.test(t)) throw new Error("gw");
+  return t.split("\n").slice(1).map(l=>l.trim().replace(/^"|"$/g,"").replace(/""/g,'"')).filter(l=>l.startsWith("GW|"));
+}
+function gwReplay(raws){
+  let phase={k:"idle",end:0}, bundles={}, guesses={}, hidden=new Set(), extra=[];
+  raws.forEach(raw=>{ const p=raw.split("|"), act=p[2], dev=p[4]; let d=""; try{ d=decodeURIComponent(p[3]||""); }catch(e){ return; }
+    if(act==="clear"){ phase={k:"idle",end:0}; bundles={}; guesses={}; hidden=new Set(); extra=[]; }
+    else if(act==="phase"){ const [k,e]=d.split(":"); phase={k,end:+e||0}; }
+    else if(act==="facts"){ try{ const o=JSON.parse(d); if(o&&o.b&&o.o&&Array.isArray(o.f)){
+        Object.keys(bundles).forEach(b=>{ if(bundles[b].o===o.o&&b!==o.b) delete bundles[b]; }); /* one bundle per name */
+        bundles[o.b]={b:o.b,o:o.o,f:o.f.map(gwText).filter(Boolean).slice(0,3),dev}; } }catch(e){} }
+    else if(act==="guess"){ try{ const o=JSON.parse(d); if(o&&o.n&&o.g) guesses[mlKey(o.n)]={n:mlClean(o.n),g:o.g}; }catch(e){} }
+    else if(act==="hide") hidden.add(d);
+    else if(act==="unhide") hidden.delete(d);
+    else if(act==="addname"){ const n=mlClean(d); if(n&&!extra.some(x=>mlKey(x)===mlKey(n))) extra.push(n); }
+  });
+  return {phase,bundles,guesses,hidden,extra};
+}
+function gwPost(act,data){
+  const s=gwState; if(!s) return; const id=Math.random().toString(36).slice(2,9);
+  const raw=["GW",s.session,act,encodeURIComponent(data),mlDevice(),id].join("|");
+  s.pending.push({raw,id,t:Date.now()});
+  if(s.form){ const u=formLink(s.form,{PLAYER:raw,NAME:s.host?"Host":(s.me||"Cadet"),SCORE:"0",ROUND:"GW"}).replace("/viewform?usp=pp_url&","/formResponse?")+"&submit=Submit";
+    fetch(u,{mode:"no-cors"}).catch(()=>{}); }
+  gwRecalc(); gwDraw(true);
+}
+function gwRecalc(){ const s=gwState; const seen=new Set(s.log.map(r=>r.split("|")[5]));
+  s.pending=s.pending.filter(p=>!seen.has(p.id)&&Date.now()-p.t<60000);
+  s.st=gwReplay(s.log.concat(s.pending.map(p=>p.raw)));
+  s.allNames=[...new Set(s.names.concat(s.st.extra).map(mlClean).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:"base"}));
+}
+async function gwOwners(){ const s=gwState; const need=s.allNames.filter(n=>!s.hashes[mlKey(n)]);
+  for(const n of need) s.hashes[mlKey(n)]=await gwOwnerHash(s.session,n);
+  s.ownerOf={}; Object.entries(s.hashes).forEach(([k,h])=>{ const n=s.allNames.find(x=>mlKey(x)===k); if(n) s.ownerOf[h]=n; }); }
+function gwLeft(){ const ph=gwState.st.phase; return ph.end?ph.end-Date.now():0; }
+function gwOpen(k){ const ph=gwState.st.phase; return ph.k===k&&gwLeft()>0; }
+function gwVisible(){ const st=gwState.st; return Object.values(st.bundles).filter(b=>!st.hidden.has(b.b)).sort((a,b)=>a.b.localeCompare(b.b)); }
+function gwResults(){ const s=gwState, st=s.st, vis=gwVisible();
+  const rows=Object.values(st.guesses).map(g=>{ let tried=0,right=0;
+    vis.forEach(b=>{ const v=g.g[b.b]; if(!v) return; tried++; if(mlKey(v)===mlKey(s.ownerOf[b.o]||"")) right++; });
+    return {n:g.n,tried,right,acc:tried?right/tried:-1}; }).filter(r=>r.tried>0);
+  rows.sort((a,b)=>b.acc-a.acc||b.n.localeCompare(a.n,undefined,{sensitivity:"base"}));
+  const fooled=vis.map(b=>{ const owner=s.ownerOf[b.o]||"?"; let got=0,wrong=0;
+    Object.values(st.guesses).forEach(g=>{ if(mlKey(g.n)===mlKey(owner)) return; const v=g.g[b.b]; if(!v) return; if(mlKey(v)===mlKey(owner)) got++; else wrong++; });
+    return {b,owner,got,wrong}; });
+  return {rows,fooled}; }
+function gwDraw(force){
+  const s=gwState; if(!s) return; const root=document.getElementById("gw-body"); if(!root) return;
+  const st=s.st, ph=st.phase.k, vis=gwVisible();
+  const active=document.activeElement; if(!force&&active&&root.contains(active)&&/INPUT|SELECT|TEXTAREA/.test(active.tagName)) return; /* don't redraw under someone typing */
+  const sig=JSON.stringify([ph,st.phase.end,Object.keys(st.bundles).length,vis.map(b=>b.b),[...st.hidden],s.allNames,s.host?Object.keys(st.guesses).length:0,ph==="reveal"?st.guesses:0,s.me,s.mine&&s.mine.sent,s.view]);
+  if(!force&&sig===s.sig) return; s.sig=sig;
+  const nameOpts=(sel,ph2)=>`<option value="">${ph2}</option>`+s.allNames.map(n=>`<option${mlKey(n)===mlKey(sel)?" selected":""}>${esc(n)}</option>`).join("");
+  let h="";
+  if(s.host){
+    h+=`<div class="ml-hostbar"><span>Host controls. Cadets see each stage within a few seconds.</span><span>
+      <button class="ml-mini" id="gw-addname">Add a name</button> <button class="ml-mini" id="gw-clear">Clear everything</button></span></div>
+      <div class="ml-host" style="margin:0 0 16px"><button class="btn btn-main" data-ph="collect">1. Start writing (${GW_MIN} min)</button><button class="btn btn-main" data-ph="match">2. Start matching (${GW_MIN} min)</button><button class="btn btn-main" style="background:#f2a33a;color:#12305f" data-ph="reveal">3. Reveal</button></div>`;
+  }
+  if(ph==="idle"){ h+=`<div class="ml-me">Get ready! When your host says go, you'll write three facts about yourself that you think nobody will guess.</div>`; }
+  if(ph==="collect"&&!s.host){
+    const mine=s.mine||{};
+    h+=`<div class="gw-warn">DO NOT INCLUDE ANYTHING THAT COULD IDENTIFY YOU TO A STRANGER: no names (yours, your family's, or your pets'), where you live, your school, or how to contact you. And nothing you wouldn't want the whole class to know.</div>
+      <div class="gw-pick" style="margin:0 0 12px"><select id="gw-me" aria-label="Your secret name">${nameOpts(s.me,"Choose your secret name…")}</select></div>
+      <div class="gw-facts">${[0,1,2].map(i=>`<input id="gw-f${i}" maxlength="160" placeholder="Fact ${i+1}" value="${esc((mine.f||[])[i]||"")}" autocomplete="off">`).join("")}</div>
+      <div class="btn-row"><button class="btn btn-main" id="gw-send" ${gwOpen("collect")?"":"disabled"}>${mine.sent?"Update my facts":"Send my facts"}</button></div>
+      <p class="ml-note" id="gw-msg">${mine.sent?"Sent! You can change your facts and send again until time runs out.":""}</p>`;
+  }
+  if((ph==="collect"||ph==="match")&&s.host){
+    h+=`<h2 class="sec" style="margin:8px 0">Submissions (${vis.length} showing${st.hidden.size?`, ${st.hidden.size} hidden`:""})</h2><div class="gw-bundles">${Object.values(st.bundles).sort((a,b)=>a.b.localeCompare(b.b)).map(b=>{ const hid=st.hidden.has(b.b);
+      return `<div class="gw-b${hid?" gw-hidden":""}"><div class="gw-own">${esc(s.ownerOf[b.o]||"(name not on the list)")}</div><ol>${b.f.map(f=>`<li>${esc(f)}</li>`).join("")}</ol><div><button class="ml-mini" data-hide="${esc(b.b)}" data-h="${hid?1:0}">${hid?"Show it again":"Hide this one"}</button></div></div>`; }).join("")||"<p>Nothing yet.</p>"}</div>`;
+    if(ph==="match") h+=`<p class="ml-note">${Object.keys(st.guesses).length} cadet${Object.keys(st.guesses).length===1?" has":"s have"} started matching.</p>`;
+  }
+  if(ph==="match"&&!s.host){
+    const g=s.guess||{};
+    const used={}; Object.entries(g).forEach(([b,n])=>{ if(n) used[mlKey(n)]=b; });
+    h+=`<div class="gw-pick" style="margin:0 0 6px"><select id="gw-me" aria-label="Your secret name">${nameOpts(s.me,"First, choose YOUR secret name…")}</select></div>
+      <p class="ml-note">Match each set of facts to a secret name. Each name can be used once. Ask each other for secret names out loud, not in the chat! Your matches save as you go.</p>
+      <div class="gw-bundles">${vis.map((b,i)=>`<div class="gw-b${g[b.b]?" set":""}"><span class="n">#${i+1}</span><ol>${b.f.map(f=>`<li>${esc(f)}</li>`).join("")}</ol>
+        <div class="gw-who"><select data-b="${esc(b.b)}" aria-label="Whose facts are #${i+1}?" ${s.me&&gwOpen("match")?"":"disabled"}><option value="">Whose are these?</option>${s.allNames.map(n=>{ const u=used[mlKey(n)]; return `<option${mlKey(n)===mlKey(g[b.b]||"")?" selected":""}>${esc(n)}${u&&u!==b.b?" (used)":""}</option>`; }).join("")}</select></div></div>`).join("")||"<p>No facts yet.</p>"}</div>`;
+  }
+  if(ph==="reveal"){
+    const {rows,fooled}=gwResults();
+    const most=fooled.filter(x=>x.wrong>0).sort((a,b)=>b.wrong-a.wrong);
+    const top=most.length?most.filter(x=>x.wrong===most[0].wrong):[];
+    h+=`<h2 class="sec" style="margin:8px 0">Who's the best guesser?</h2><ol class="gw-score">${rows.map(r=>`<li class="${mlKey(r.n)===mlKey(s.me)?"me":""}"><span>${esc(r.n)}</span><span>${Math.round(r.acc*100)}% <span class="gw-tag">(${r.right} correct)</span></span></li>`).join("")||"<li>No matches were made.</li>"}</ol>
+      ${top.length?`<div class="ml-me" style="margin-top:16px">Fooled the most people: ${top.map(x=>esc(x.owner)).join(", ")} (${top[0].wrong})</div>`:""}
+      <h2 class="sec" style="margin:18px 0 8px">Whose facts were whose?</h2><div class="gw-bundles">${fooled.map((x,i)=>{ const mine=s.guess&&s.guess[x.b.b]; const cls=mine?(mlKey(mine)===mlKey(x.owner)?" ok":" no"):"";
+        return `<div class="gw-b${cls}"><span class="n">#${i+1}</span><div class="gw-own">${esc(x.owner)}</div><ol>${x.b.f.map(f=>`<li>${esc(f)}</li>`).join("")}</ol><span class="gw-tag">${x.got} got it right, ${x.wrong} fooled${mine?` · you said ${esc(mine)}`:""}</span></div>`; }).join("")}</div>`;
+  }
+  root.innerHTML=h;
+  /* wire up */
+  root.querySelectorAll("[data-ph]").forEach(b=>b.onclick=()=>{ const k=b.dataset.ph; if(k==="reveal"){ if(confirm("Reveal everyone's answers now?")) gwPost("phase","reveal"); } else gwPost("phase",k+":"+(Date.now()+GW_MIN*60000)); });
+  const clr=document.getElementById("gw-clear"); if(clr) clr.onclick=()=>{ if(confirm("Clear everything (all facts and matches) and start fresh?")) gwPost("clear",""); };
+  const add=document.getElementById("gw-addname"); if(add) add.onclick=()=>{ const n=mlClean(prompt("Secret name to add to the list:")||""); if(n) gwPost("addname",n); };
+  root.querySelectorAll("[data-hide]").forEach(b=>b.onclick=()=>gwPost(b.dataset.h==="1"?"unhide":"hide",b.dataset.hide));
+  const me=document.getElementById("gw-me"); if(me) me.onchange=()=>{ s.me=mlClean(me.value); mlStore("lp23-gw-me|"+s.session,s.me); if(ph==="match") gwSendGuess(); gwDraw(true); };
+  const send=document.getElementById("gw-send"); if(send) send.onclick=async()=>{ const msg=document.getElementById("gw-msg");
+    const f=[0,1,2].map(i=>gwText(document.getElementById("gw-f"+i).value));
+    if(!s.me){ msg.textContent="Choose your secret name first."; return; }
+    if(f.some(x=>!x)){ msg.textContent="Please fill in all three facts."; return; }
+    if(!gwOpen("collect")){ msg.textContent="Time's up for writing."; return; }
+    if(!s.bundleId) s.bundleId=mlStore("lp23-gw-bundle|"+s.session,"b"+Math.random().toString(36).slice(2,9));
+    const o=await gwOwnerHash(s.session,s.me);
+    s.mine={f,sent:true}; mlStore("lp23-gw-mine|"+s.session,JSON.stringify(s.mine));
+    gwPost("facts",JSON.stringify({b:s.bundleId,o,f})); };
+  root.querySelectorAll(".gw-who select").forEach(sel=>sel.onchange=()=>{ const b=sel.dataset.b, n=mlClean(sel.value.replace(/ \(used\)$/,"")); s.guess=s.guess||{};
+    Object.keys(s.guess).forEach(k=>{ if(k!==b&&n&&mlKey(s.guess[k])===mlKey(n)) delete s.guess[k]; }); /* each name once */
+    if(n) s.guess[b]=n; else delete s.guess[b];
+    mlStore("lp23-gw-guess|"+s.session,JSON.stringify(s.guess)); gwSendGuess(); s.sig=""; gwDraw(true); });
+}
+function gwSendGuess(){ clearTimeout(gwPostT); const s=gwState; if(!s||!s.me||!gwOpen("match")) return;
+  gwPostT=setTimeout(()=>{ if(gwState===s) gwPost("guess",JSON.stringify({n:s.me,g:s.guess||{}})); },1200); }
+function gwTickNow(){ const s=gwState; if(!s) return; const c=document.getElementById("gw-clock"), t=document.getElementById("gw-state"); if(!c) return;
+  const ph=s.st.phase.k, left=gwLeft();
+  const label={idle:"Waiting to start",collect:"Write your three facts",match:"Match the facts to the names",reveal:"The reveal!"}[ph]||"";
+  c.textContent=(ph==="collect"||ph==="match")?(left>0?mlFmt(left):"0:00"):"";
+  c.className="ml-clock"+(ph==="collect"||ph==="match"?(left<=0?" over":left<=30000?" low":left<=60000?" warn":""):"");
+  c.style.display=c.textContent?"":"none";
+  t.textContent=(ph==="collect"||ph==="match")&&left<=0?"Time's up!":label;
+  if(s.wasOpen&&!gwOpen(ph)){ s.wasOpen=false; gwDraw(true); } else if(gwOpen(ph)) s.wasOpen=true;
+}
+async function guessWho(sub){
+  const wantHost=sub==="host"; let host=false;
+  if(wantHost&&mlStore("lp23-line-host")===ML_HOST_HASH) host=true;
+  if(wantHost&&!host){
+    view(`<div class="wrap page"><section class="panel"><h1>Guess Who? host</h1><p>Type the host passcode.</p>
+      <div class="ml-join"><input id="ml-pass" type="password" autocomplete="off" aria-label="Host passcode"><button class="btn btn-main" id="ml-passgo">Open host controls</button></div>
+      <p class="ml-note" id="ml-passmsg"></p></section><a href="#/guess">Go to the cadet view</a></div>`);
+    const inp=document.getElementById("ml-pass"); const go=async()=>{ const h=await mlHash(inp.value.trim());
+      if(h===ML_HOST_HASH){ mlStore("lp23-line-host",h); route(); } else { document.getElementById("ml-passmsg").textContent="That's not it. Try again."; inp.select(); } };
+    document.getElementById("ml-passgo").onclick=go; inp.onkeydown=e=>{ if(e.key==="Enter") go(); }; inp.focus(); return;
+  }
+  const set=await mlLoadSettings();
+  const session=mlClean(set["Guess Who session"]||"Guess Who")||"Guess Who";
+  const form=set["Mission Line form"]||set["Atomic Geography score form"]||"", tab=set["Mission Line log tab"]||"Atomic Geography Scores";
+  let guess={}, mine=null; try{ guess=JSON.parse(mlStore("lp23-gw-guess|"+session)||"{}"); }catch(e){} try{ mine=JSON.parse(mlStore("lp23-gw-mine|"+session)||"null"); }catch(e){}
+  const s=gwState={session,form,tab,host,me:host?"":mlStore("lp23-gw-me|"+session),names:[],log:[],pending:[],hashes:{},ownerOf:{},guess,mine,bundleId:mlStore("lp23-gw-bundle|"+session),sig:""};
+  gwRecalc();
+  view(`<div class="wrap page" id="gw-root"><section class="panel"><h1>Guess Who?</h1>
+    <div class="ml-clockbox" style="margin:0 0 18px"><div class="ml-clock" id="gw-clock"></div><p class="state" id="gw-state">Loading…</p></div>
+    <div id="gw-body"></div>
+    <p class="ml-note" style="margin-top:18px">This page refreshes by itself every few seconds. No need to reload.</p>
+  </section><a href="#/">Back to this week</a></div>`);
+  const refresh=async()=>{ if(gwState!==s) return; try{ const log=await gwFetchLog(s); if(gwState!==s) return; s.log=log; 
+      const before=s.st.phase.k+s.st.phase.end; gwRecalc(); await gwOwners();
+      if(s.st.phase.k==="idle"&&!Object.keys(s.st.bundles).length&&s.log.some(r=>r.split("|")[2]==="clear")){ /* host cleared: forget this device's old answers */
+        const lastClear=s.log.map(r=>r.split("|")[2]).lastIndexOf("clear"); if(lastClear===s.log.length-1||!s.log.slice(lastClear+1).some(r=>r.split("|")[4]===mlDevice())){
+          if(s.mine||Object.keys(s.guess||{}).length){ s.mine=null; s.guess={}; s.bundleId=""; ["mine","guess","bundle"].forEach(k=>mlStore("lp23-gw-"+k+"|"+s.session,null)); } } }
+      gwDraw(before!==s.st.phase.k+s.st.phase.end); gwTickNow(); }catch(e){} };
+  try{ s.names=await mlFetchNames(); }catch(e){}
+  await refresh(); gwRecalc(); await gwOwners(); gwDraw(true); gwTickNow();
+  gwTick=setInterval(()=>{ if(!document.getElementById("gw-root")){ stopGuess(); return; } gwTickNow(); },250);
+  gwPoll=setInterval(()=>{ if(!document.getElementById("gw-root")){ stopGuess(); return; } if(!document.hidden) refresh(); },4000);
+}
+
 /* ===== Routes ===== */
 async function route(){
   if(impTimer){ clearInterval(impTimer); impTimer=null; } window.onresize=null; document.body.classList.remove("imp-on");
   const h=location.hash.replace(/^#\/?/,""); const p=h.split("/");
-  stopBoard(); stopAtomic(); stopMatch(); stopLab(); stopLine();
+  stopBoard(); stopAtomic(); stopMatch(); stopLab(); stopLine(); stopGuess();
   try{
     if(p[0]==="10x10") await board();
     else if(p[0]==="atomic") await atomic();
     else if(p[0]==="artattack") await match(p[1]);
     else if(p[0]==="lab") await lab();
     else if(p[0]==="line") await missionLine(p[1]);
+    else if(p[0]==="guess") await guessWho(p[1]);
     else if(p[0]==="quote") await quote(p[1],p[2]);
     else if(p[0]==="spin") await spin();
     else if(p[0]==="quotes") await list();
