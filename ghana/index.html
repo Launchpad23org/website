@@ -1791,10 +1791,11 @@ function mlDraw(){
       } else {
         const keep=s.pick||"";
         join.innerHTML=`<select id="ml-pick" aria-label="${s.host?"Add a cadet":"Your secret name"}"><option value="">${s.host?"Add a cadet…":"Choose your secret name…"}</option>${avail.map(n=>`<option${n===keep?" selected":""}>${esc(n)}</option>`).join("")}<option value="__other">${s.host?"Someone else…":"My secret name isn't listed"}</option></select>
-          <input id="ml-other" maxlength="30" autocomplete="off" placeholder="Type your secret name" ${keep==="__other"?"":"hidden"}>
+          <input id="ml-other" maxlength="30" autocomplete="off" placeholder="Type your secret name" value="${esc(s.other||"")}" ${keep==="__other"?"":"hidden"}>
           <button class="btn btn-main" id="ml-joinbtn">${s.host?"Add to line":"Get in Line"}</button>`;
         const pk=document.getElementById("ml-pick"), ot=document.getElementById("ml-other");
         pk.onchange=()=>{ s.pick=pk.value; ot.hidden=pk.value!=="__other"; if(!ot.hidden) ot.focus(); };
+        ot.oninput=()=>{ s.other=ot.value; };
         const go=()=>{ const n=mlClean(pk.value==="__other"?ot.value:pk.value); if(!n){ (pk.value==="__other"?ot:pk).focus(); return; }
           if(taken.has(mlKey(n))){ alert(`${n} is already in the line.`); return; }
           if(!s.host){ s.me=n; mlStore("lp23-line-me|"+s.session,n); }
@@ -1932,8 +1933,15 @@ function gwDraw(force){
   const s=gwState; if(!s) return; const root=document.getElementById("gw-body"); if(!root) return;
   const st=s.st, ph=st.phase.k, vis=gwVisible();
   const active=document.activeElement; if(!force&&active&&root.contains(active)&&/INPUT|SELECT|TEXTAREA/.test(active.tagName)) return; /* don't redraw under someone typing */
-  const sig=JSON.stringify([ph,st.phase.end,Object.keys(st.bundles).length,vis.map(b=>b.b),[...st.hidden],s.allNames,s.host?Object.keys(st.guesses).length:0,ph==="reveal"?st.guesses:0,s.me,s.mine&&s.mine.sent,s.view]);
+  /* What this screen shows. While writing, a cadet's screen doesn't depend on anyone else's facts, so other submissions never redraw it.
+     While matching, it changes only if the set of bundles or the name list changes (host hides one or adds a name). */
+  const sig=JSON.stringify(s.host?[ph,st.phase.end,Object.values(st.bundles).map(b=>b.b+b.f.join("~")),[...st.hidden],s.allNames,Object.keys(st.guesses).length]
+    :ph==="collect"?[ph,st.phase.end,s.allNames,s.me,s.mine&&s.mine.sent]
+    :ph==="match"?[ph,st.phase.end,vis.map(b=>b.b),s.allNames,s.me]
+    :ph==="reveal"?[ph,vis.map(b=>b.b),s.allNames,st.guesses]:[ph]);
   if(!force&&sig===s.sig) return; s.sig=sig;
+  /* Remember where the cursor was so a redraw puts it back. */
+  const focusId=active&&root.contains(active)&&active.id?active.id:"", caret=focusId&&active.selectionStart!=null?[active.selectionStart,active.selectionEnd]:null;
   const nameOpts=(sel,ph2)=>`<option value="">${ph2}</option>`+s.allNames.map(n=>`<option${mlKey(n)===mlKey(sel)?" selected":""}>${esc(n)}</option>`).join("");
   let h="";
   if(s.host){
@@ -1946,7 +1954,7 @@ function gwDraw(force){
     const mine=s.mine||{};
     h+=`<div class="gw-warn">DO NOT INCLUDE ANYTHING THAT COULD IDENTIFY YOU TO A STRANGER: no names (yours, your family's, or your pets'), where you live, your school, or how to contact you. And nothing you wouldn't want the whole class to know.</div>
       <div class="gw-pick" style="margin:0 0 12px"><select id="gw-me" aria-label="Your secret name">${nameOpts(s.me,"Choose your secret name…")}</select></div>
-      <div class="gw-facts">${[0,1,2].map(i=>`<input id="gw-f${i}" maxlength="160" placeholder="Fact ${i+1}" value="${esc((mine.f||[])[i]||"")}" autocomplete="off">`).join("")}</div>
+      <div class="gw-facts">${[0,1,2].map(i=>`<input id="gw-f${i}" maxlength="160" placeholder="Fact ${i+1}" value="${esc(s.draft[i]!=null?s.draft[i]:((mine.f||[])[i]||""))}" autocomplete="off">`).join("")}</div>
       <div class="btn-row"><button class="btn btn-main" id="gw-send" ${gwOpen("collect")?"":"disabled"}>${mine.sent?"Update my facts":"Send my facts"}</button></div>
       <p class="ml-note" id="gw-msg">${mine.sent?"Sent! You can change your facts and send again until time runs out.":""}</p>`;
   }
@@ -1973,7 +1981,9 @@ function gwDraw(force){
         return `<div class="gw-b${cls}"><span class="n">#${i+1}</span><div class="gw-own">${esc(x.owner)}</div><ol>${x.b.f.map(f=>`<li>${esc(f)}</li>`).join("")}</ol><span class="gw-tag">${x.got} got it right, ${x.wrong} fooled${mine?` · you said ${esc(mine)}`:""}</span></div>`; }).join("")}</div>`;
   }
   root.innerHTML=h;
+  if(focusId){ const f=document.getElementById(focusId); if(f){ f.focus({preventScroll:true}); if(caret&&f.setSelectionRange) try{ f.setSelectionRange(caret[0],caret[1]); }catch(e){} } }
   /* wire up */
+  [0,1,2].forEach(i=>{ const f=document.getElementById("gw-f"+i); if(f) f.oninput=()=>{ s.draft[i]=f.value; mlStore("lp23-gw-draft|"+s.session,JSON.stringify(s.draft)); }; });
   root.querySelectorAll("[data-ph]").forEach(b=>b.onclick=()=>{ const k=b.dataset.ph; if(k==="reveal"){ if(confirm("Reveal everyone's answers now?")) gwPost("phase","reveal"); } else gwPost("phase",k+":"+(Date.now()+GW_MIN*60000)); });
   const clr=document.getElementById("gw-clear"); if(clr) clr.onclick=()=>{ if(confirm("Clear everything (all facts and matches) and start fresh?")) gwPost("clear",""); };
   const add=document.getElementById("gw-addname"); if(add) add.onclick=()=>{ const n=mlClean(prompt("Secret name to add to the list:")||""); if(n) gwPost("addname",n); };
@@ -2018,8 +2028,8 @@ async function guessWho(sub){
   const set=await mlLoadSettings();
   const session=mlClean(set["Guess Who session"]||"Guess Who")||"Guess Who";
   const form=set["Mission Line form"]||set["Atomic Geography score form"]||"", tab=set["Mission Line log tab"]||"Atomic Geography Scores";
-  let guess={}, mine=null; try{ guess=JSON.parse(mlStore("lp23-gw-guess|"+session)||"{}"); }catch(e){} try{ mine=JSON.parse(mlStore("lp23-gw-mine|"+session)||"null"); }catch(e){}
-  const s=gwState={session,form,tab,host,me:host?"":mlStore("lp23-gw-me|"+session),names:[],log:[],pending:[],hashes:{},ownerOf:{},guess,mine,bundleId:mlStore("lp23-gw-bundle|"+session),sig:""};
+  let guess={}, mine=null, draft=[]; try{ draft=JSON.parse(mlStore("lp23-gw-draft|"+session)||"[]"); }catch(e){} if(!Array.isArray(draft)) draft=[]; try{ guess=JSON.parse(mlStore("lp23-gw-guess|"+session)||"{}"); }catch(e){} try{ mine=JSON.parse(mlStore("lp23-gw-mine|"+session)||"null"); }catch(e){}
+  const s=gwState={session,form,tab,host,me:host?"":mlStore("lp23-gw-me|"+session),names:[],log:[],pending:[],hashes:{},ownerOf:{},guess,mine,draft,bundleId:mlStore("lp23-gw-bundle|"+session),sig:""};
   gwRecalc();
   view(`<div class="wrap page" id="gw-root"><section class="panel"><h1>Guess Who?</h1>
     <div class="ml-clockbox" style="margin:0 0 18px"><div class="ml-clock" id="gw-clock"></div><p class="state" id="gw-state">Loading…</p></div>
@@ -2030,7 +2040,7 @@ async function guessWho(sub){
       const before=s.st.phase.k+s.st.phase.end; gwRecalc(); await gwOwners();
       if(s.st.phase.k==="idle"&&!Object.keys(s.st.bundles).length&&s.log.some(r=>r.split("|")[2]==="clear")){ /* host cleared: forget this device's old answers */
         const lastClear=s.log.map(r=>r.split("|")[2]).lastIndexOf("clear"); if(lastClear===s.log.length-1||!s.log.slice(lastClear+1).some(r=>r.split("|")[4]===mlDevice())){
-          if(s.mine||Object.keys(s.guess||{}).length){ s.mine=null; s.guess={}; s.bundleId=""; ["mine","guess","bundle"].forEach(k=>mlStore("lp23-gw-"+k+"|"+s.session,null)); } } }
+          if(s.mine||s.draft.length||Object.keys(s.guess||{}).length){ s.mine=null; s.guess={}; s.draft=[]; s.bundleId=""; ["mine","guess","bundle","draft"].forEach(k=>mlStore("lp23-gw-"+k+"|"+s.session,null)); } } }
       gwDraw(before!==s.st.phase.k+s.st.phase.end); gwTickNow(); }catch(e){} };
   try{ s.names=await mlFetchNames(); }catch(e){}
   await refresh(); gwRecalc(); await gwOwners(); gwDraw(true); gwTickNow();
